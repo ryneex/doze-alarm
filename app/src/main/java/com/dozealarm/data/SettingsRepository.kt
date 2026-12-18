@@ -38,6 +38,11 @@ class SettingsRepository(private val context: Context) {
         val SCREEN_ON_INACTIVITY_MINUTES = intPreferencesKey("screen_on_inactivity_minutes")
         val AUTO_PAUSE_MEDIA = booleanPreferencesKey("auto_pause_media")
         val AUTO_LOCK_SCREEN = booleanPreferencesKey("auto_lock_screen")
+        val ALARM_SOUND_URI = stringPreferencesKey("alarm_sound_uri")
+        val ALARM_SOUND_TITLE = stringPreferencesKey("alarm_sound_title")
+        val GENTLE_FADE_IN = booleanPreferencesKey("gentle_fade_in")
+        val VIBRATE_ON_ALARM = booleanPreferencesKey("vibrate_on_alarm")
+        val SNOOZE_MINUTES = intPreferencesKey("snooze_minutes")
 
         val PENDING_SCREEN_OFF_MS = longPreferencesKey("pending_screen_off_ms")
         val DETECTED_SLEEP_MS = longPreferencesKey("detected_sleep_ms")
@@ -68,7 +73,12 @@ class SettingsRepository(private val context: Context) {
             screenOnDetectionMode = screenOnMode,
             screenOnInactivityMinutes = prefs[Keys.SCREEN_ON_INACTIVITY_MINUTES] ?: 20,
             autoPauseMedia = prefs[Keys.AUTO_PAUSE_MEDIA] ?: true,
-            autoLockScreen = prefs[Keys.AUTO_LOCK_SCREEN] ?: true
+            autoLockScreen = prefs[Keys.AUTO_LOCK_SCREEN] ?: true,
+            alarmSoundUri = prefs[Keys.ALARM_SOUND_URI],
+            alarmSoundTitle = prefs[Keys.ALARM_SOUND_TITLE] ?: "System default",
+            gentleFadeIn = prefs[Keys.GENTLE_FADE_IN] ?: true,
+            vibrateOnAlarm = prefs[Keys.VIBRATE_ON_ALARM] ?: true,
+            snoozeMinutes = prefs[Keys.SNOOZE_MINUTES] ?: 10
         )
     }
 
@@ -103,6 +113,15 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.SCREEN_ON_INACTIVITY_MINUTES] = updated.screenOnInactivityMinutes
             prefs[Keys.AUTO_PAUSE_MEDIA] = updated.autoPauseMedia
             prefs[Keys.AUTO_LOCK_SCREEN] = updated.autoLockScreen
+            if (updated.alarmSoundUri == null) {
+                prefs.remove(Keys.ALARM_SOUND_URI)
+            } else {
+                prefs[Keys.ALARM_SOUND_URI] = updated.alarmSoundUri
+            }
+            prefs[Keys.ALARM_SOUND_TITLE] = updated.alarmSoundTitle
+            prefs[Keys.GENTLE_FADE_IN] = updated.gentleFadeIn
+            prefs[Keys.VIBRATE_ON_ALARM] = updated.vibrateOnAlarm
+            prefs[Keys.SNOOZE_MINUTES] = updated.snoozeMinutes
         }
     }
 

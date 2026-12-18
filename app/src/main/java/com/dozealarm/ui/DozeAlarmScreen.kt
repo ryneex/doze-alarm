@@ -42,7 +42,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,6 +62,7 @@ import com.dozealarm.domain.MonitorStatus
 import com.dozealarm.domain.ScreenOnDetectionMode
 import com.dozealarm.domain.SleepWindowCalculator
 import com.dozealarm.domain.WakeMode
+import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -83,11 +86,23 @@ fun DozeAlarmScreen(
     onRequestNotificationPermission: () -> Unit,
     onRequestExactAlarmPermission: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
+    onOpenAppInfo: () -> Unit,
+    onPickAlarmSound: (String?) -> Unit,
+    onTestAlarm: () -> Unit,
+    onResetTimer: () -> Unit,
     onToggleMonitoring: (Boolean) -> Unit,
     onUpdateSettings: ((AlarmSettings) -> AlarmSettings) -> Unit,
     onCancelScheduledAlarm: () -> Unit
 ) {
     var activePicker by remember { mutableStateOf<ActiveTimePicker?>(null) }
+    var testAlarmArmed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(testAlarmArmed) {
+        if (testAlarmArmed) {
+            delay(5_500L)
+            testAlarmArmed = false
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background
@@ -144,6 +159,7 @@ fun DozeAlarmScreen(
                 settings = settings,
                 runtimeState = runtimeState,
                 monitorStatus = monitorStatus,
+                onResetTimer = onResetTimer,
                 onCancelScheduledAlarm = onCancelScheduledAlarm
             )
 
@@ -488,6 +504,133 @@ fun DozeAlarmScreen(
                 }
             }
 
+            // Alarm Sound, Snooze & Test card
+            SectionCard(title = "Alarm Sound & Snooze") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onPickAlarmSound(settings.alarmSoundUri) }
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Alarm ringtone",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Text(
+                            text = settings.alarmSoundTitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    TimePill(
+                        label = "Change",
+                        onClick = { onPickAlarmSound(settings.alarmSoundUri) }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Gentle fade-in",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Text(
+                            text = "Smoothly ramps volume over 20s",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = settings.gentleFadeIn,
+                        onCheckedChange = { enabled ->
+                            onUpdateSettings { it.copy(gentleFadeIn = enabled) }
+                        }
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Vibrate",
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    Switch(
+                        checked = settings.vibrateOnAlarm,
+                        onCheckedChange = { enabled ->
+                            onUpdateSettings { it.copy(vibrateOnAlarm = enabled) }
+                        }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "Snooze duration",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(5, 10, 15).forEach { mins ->
+                        FilterChip(
+                            selected = settings.snoozeMinutes == mins,
+                            onClick = {
+                                onUpdateSettings { it.copy(snoozeMinutes = mins) }
+                            },
+                            label = { Text("${mins}m") }
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                Spacer(modifier = Modifier.height(14.dp))
+
+                OutlinedButton(
+                    onClick = {
+                        testAlarmArmed = true
+                        onTestAlarm()
+                    },
+                    enabled = !testAlarmArmed,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        if (testAlarmArmed) {
+                            "Ringing in 5s — lock screen to test!"
+                        } else {
+                            "Test Alarm (5s)"
+                        }
+                    )
+                }
+            }
+
+            // Quick App Info / Battery shortcut for MIUI/OEM reliability
+            SectionCard(title = "Background Reliability") {
+                Text(
+                    text = "For reliable overnight alarms on MIUI/HyperOS, set Battery saver to No restrictions and allow Autostart & Lock screen notifications.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = onOpenAppInfo,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Open App Info & Battery Settings")
+                }
+            }
+
             Spacer(modifier = Modifier.height(12.dp))
         }
     }
@@ -530,10 +673,34 @@ private fun StatusHeroCard(
     settings: AlarmSettings,
     runtimeState: AlarmRuntimeState,
     monitorStatus: MonitorStatus,
+    onResetTimer: () -> Unit,
     onCancelScheduledAlarm: () -> Unit
 ) {
     val zone = ZoneId.systemDefault()
-    val nowMs = System.currentTimeMillis()
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val isCountdownActive = (monitorStatus.phase == MonitorPhase.WATCHING_SCREEN_ON ||
+        monitorStatus.phase == MonitorPhase.WAITING_SCREEN_OFF_CONFIRM ||
+        monitorStatus.phase == MonitorPhase.GRACE_PERIOD) &&
+        monitorStatus.triggerAtEpochMillis != null
+
+    LaunchedEffect(isCountdownActive, monitorStatus.triggerAtEpochMillis) {
+        nowMs = System.currentTimeMillis()
+        while (isCountdownActive) {
+            delay(1_000L)
+            nowMs = System.currentTimeMillis()
+        }
+    }
+
+    val remainingSeconds = monitorStatus.triggerAtEpochMillis
+        ?.let { ((it - nowMs) / 1_000L).coerceAtLeast(0L) }
+    val countdownLabel = if (isCountdownActive && remainingSeconds != null) {
+        val m = remainingSeconds / 60
+        val s = remainingSeconds % 60
+        String.format("%02d:%02d", m, s)
+    } else {
+        null
+    }
+
     val scheduledMs = runtimeState.scheduledAlarmEpochMillis?.takeIf { it > nowMs }
     val dotColor = when (monitorStatus.phase) {
         MonitorPhase.PAUSED -> Color(0xFF64748B)
@@ -585,18 +752,36 @@ private fun StatusHeroCard(
                             .background(dotColor)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            text = monitorStatus.headline,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = monitorStatus.headline,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            if (countdownLabel != null) {
+                                Text(
+                                    text = countdownLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                         Text(
                             text = monitorStatus.detail,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                    if (isCountdownActive) {
+                        TextButton(onClick = onResetTimer) {
+                            Text("Reset")
+                        }
                     }
                 }
             }

@@ -297,7 +297,7 @@ object NotificationHelper {
             .cancel(NOTIF_ID_SCHEDULED)
     }
 
-    fun buildRingingNotification(context: Context): Notification {
+    fun buildRingingNotification(context: Context, snoozeMinutes: Int = 10): Notification {
         val fullScreenIntent = PendingIntent.getActivity(
             context,
             10,
@@ -334,7 +334,7 @@ object NotificationHelper {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setFullScreenIntent(fullScreenIntent, true)
-            .addAction(0, "Snooze 10m", snoozeIntent)
+            .addAction(0, "Snooze ${snoozeMinutes}m", snoozeIntent)
             .addAction(0, "Dismiss", dismissIntent)
             .build()
     }

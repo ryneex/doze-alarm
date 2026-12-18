@@ -76,8 +76,9 @@ class AlarmActionReceiver : BroadcastReceiver() {
 
                     ACTION_SNOOZE_RINGING -> {
                         appContext.stopService(Intent(appContext, AlarmRingService::class.java))
+                        val settings = repo.getSettings()
                         val now = System.currentTimeMillis()
-                        val snoozeAt = now + SNOOZE_DURATION_MS
+                        val snoozeAt = now + settings.snoozeMinutes * 60L * 1000L
                         scheduler.scheduleWakeAlarm(snoozeAt)
                         repo.setScheduledAlarm(
                             detectedSleepMillis = now,
@@ -88,6 +89,7 @@ class AlarmActionReceiver : BroadcastReceiver() {
                             detectedSleepMillis = now,
                             alarmEpochMillis = snoozeAt
                         )
+                        NightMonitorService.refreshStatus()
                     }
                 }
             } finally {

@@ -39,7 +39,17 @@ data class AlarmSettings(
     /** Pause playing video/audio when screen-on sleep is confirmed */
     val autoPauseMedia: Boolean = true,
     /** Lock/turn off the screen via Accessibility Service when screen-on sleep is confirmed */
-    val autoLockScreen: Boolean = true
+    val autoLockScreen: Boolean = true,
+    /** Custom alarm ringtone URI string; null uses the system default alarm tone */
+    val alarmSoundUri: String? = null,
+    /** Human-readable name of the chosen alarm ringtone */
+    val alarmSoundTitle: String = "System default",
+    /** Gradually ramp alarm volume over 20 seconds instead of blasting immediately */
+    val gentleFadeIn: Boolean = true,
+    /** Vibrate while the alarm is ringing */
+    val vibrateOnAlarm: Boolean = true,
+    /** Snooze length in minutes (5, 10, or 15) */
+    val snoozeMinutes: Int = 10
 ) {
     fun targetSleepMinutes(): Int = when (wakeMode) {
         WakeMode.FIXED_DURATION -> fixedSleepMinutes

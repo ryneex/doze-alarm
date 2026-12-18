@@ -3,6 +3,7 @@ package com.dozealarm
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -41,6 +42,38 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestPermission()
     ) {
         refreshPermissions()
+    }
+
+    private val ringtonePickerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode != RESULT_OK) return@registerForActivityResult
+        val data = result.data ?: return@registerForActivityResult
+        val pickedUri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+        }
+
+        val defaultUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        val isDefault = pickedUri == null || pickedUri == defaultUri
+        val title = if (isDefault) {
+            "System default"
+        } else {
+            runCatching {
+                RingtoneManager.getRingtone(this, pickedUri)?.getTitle(this)
+            }.getOrNull() ?: "Custom alarm sound"
+        }
+
+        lifecycleScope.launch {
+            repository.updateSettings {
+                it.copy(
+                    alarmSoundUri = if (isDefault) null else pickedUri?.toString(),
+                    alarmSoundTitle = title
+                )
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -90,6 +123,31 @@ class MainActivity : ComponentActivity() {
                     onOpenAccessibilitySettings = {
                         startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                     },
+                    onOpenAppInfo = {
+                        startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                data = Uri.parse("package:$packageName")
+                            }
+                        )
+                    },
+                    onPickAlarmSound = { currentUriString ->
+                        val existingUri = currentUriString?.let { runCatching { Uri.parse(it) }.getOrNull() }
+                            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                        val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Choose Alarm Sound")
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                            putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existingUri)
+                        }
+                        ringtonePickerLauncher.launch(intent)
+                    },
+                    onTestAlarm = {
+                        scheduler.scheduleTestAlarm(5_000L)
+                    },
+                    onResetTimer = {
+                        NightMonitorService.notifyUserAwake()
+                    },
                     onToggleMonitoring = { enabled ->
                         lifecycleScope.launch {
                             repository.updateSettings { it.copy(isMonitoringEnabled = enabled) }
@@ -113,6 +171,8 @@ class MainActivity : ComponentActivity() {
                             scheduler.cancelInactivityCheck()
                             repository.clearAllRuntimeState()
                             NotificationHelper.cancelScheduledAlarmNotification(applicationContext)
+                            NotificationHelper.cancelBackAwakePromptNotification(applicationContext)
+                            NightMonitorService.refreshStatus()
                         }
                     }
                 )

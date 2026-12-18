@@ -76,6 +76,36 @@ class AlarmScheduler(private val context: Context) {
         alarmManager.cancel(wakeAlarmPendingIntent())
     }
 
+    /**
+     * Schedules a one-off 5-second test alarm without disturbing any real scheduled alarm.
+     */
+    fun scheduleTestAlarm(delayMillis: Long = 5_000L) {
+        val triggerAtMillis = System.currentTimeMillis() + delayMillis
+        val intent = Intent(context, AlarmTriggerReceiver::class.java).apply {
+            putExtra(AlarmTriggerReceiver.EXTRA_IS_TEST, true)
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            REQ_TEST_ALARM,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        alarmManager.cancel(pendingIntent)
+        if (canScheduleExactAlarms()) {
+            alarmManager.setExactAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                triggerAtMillis,
+                pendingIntent
+            )
+        } else {
+            alarmManager.setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                triggerAtMillis,
+                pendingIntent
+            )
+        }
+    }
+
     private fun inactivityCheckPendingIntent(): PendingIntent {
         val intent = Intent(context, InactivityCheckReceiver::class.java)
         return PendingIntent.getBroadcast(
@@ -100,5 +130,6 @@ class AlarmScheduler(private val context: Context) {
         private const val REQ_INACTIVITY_CHECK = 2001
         private const val REQ_WAKE_ALARM = 2002
         private const val REQ_SHOW_APP = 2003
+        private const val REQ_TEST_ALARM = 2004
     }
 }
