@@ -20,8 +20,10 @@ object NotificationHelper {
 
     private const val LEGACY_CHANNEL_MONITOR = "doze_monitor"
     private const val LEGACY_CHANNEL_MONITOR_V2 = "doze_monitor_v2"
-    const val CHANNEL_MONITOR = "doze_monitor_v3"
-    const val CHANNEL_SCHEDULED = "doze_scheduled"
+    private const val LEGACY_CHANNEL_MONITOR_V3 = "doze_monitor_v3"
+    private const val LEGACY_CHANNEL_SCHEDULED = "doze_scheduled"
+    const val CHANNEL_MONITOR = "doze_monitor_v4"
+    const val CHANNEL_SCHEDULED = "doze_scheduled_v2"
     const val CHANNEL_RINGING = "doze_ringing"
     const val CHANNEL_GRACE = "doze_grace"
 
@@ -33,14 +35,16 @@ object NotificationHelper {
 
     fun createChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
-        // Remove legacy channels so the live status stays visible in both the shade and lock screen
+        // Remove legacy low-importance channels (Android/MIUI hides IMPORTANCE_LOW from lock screen)
         manager.deleteNotificationChannel(LEGACY_CHANNEL_MONITOR)
         manager.deleteNotificationChannel(LEGACY_CHANNEL_MONITOR_V2)
+        manager.deleteNotificationChannel(LEGACY_CHANNEL_MONITOR_V3)
+        manager.deleteNotificationChannel(LEGACY_CHANNEL_SCHEDULED)
 
         val monitorChannel = NotificationChannel(
             CHANNEL_MONITOR,
             "Live Sleep Status",
-            NotificationManager.IMPORTANCE_LOW
+            NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
             description = "Silent live status in your notification shade and lock screen showing what DozeAlarm currently thinks."
             setShowBadge(false)
@@ -52,9 +56,11 @@ object NotificationHelper {
         val scheduledChannel = NotificationChannel(
             CHANNEL_SCHEDULED,
             "Auto-Scheduled Alarms",
-            NotificationManager.IMPORTANCE_LOW
+            NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
             description = "Silent confirmation when DozeAlarm automatically sets your wake-up alarm."
+            setSound(null, null)
+            enableVibration(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
 
