@@ -1,25 +1,71 @@
 # DozeAlarm
 
-A lightweight (~1.2 MB release APK), offline-first native Android app (Kotlin + Jetpack Compose) that automatically sets a morning alarm when you accidentally fall asleep using your phone at night.
+**A ~1.2 MB, 100% offline Android app that automatically sets your morning alarm when you accidentally fall asleep using your phone at night.**
+
+![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF?logo=kotlin&logoColor=white)
+![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4)
+![Offline Only](https://img.shields.io/badge/Internet%20Permission-None-10B981)
+![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B)
+
+---
+
+### Why DozeAlarm?
+Most alarm apps require you to manually set an alarm *before* bed. If you accidentally doze off scrolling or watching videos at 2 AM, you either oversleep or wake up to a dead battery with videos still playing all night.
+
+**DozeAlarm** quietly watches your night window with **zero internet permission, zero analytics, and zero background polling**:
+- Detects sleep when your screen turns off **or** even while a video app keeps your screen awake.
+- Automatically pauses playback, locks your screen, and schedules an exact morning alarm based on when you actually fell asleep.
+
+---
 
 ## Features
 
-- **Night Window**: Active only during your configured night window (default `11:00 PM – 4:00 AM`) with a live 24-hour timeline bar.
-- **Screen-Off Sleep Detection**: Listens strictly to OS screen-off and unlock broadcasts—no background polling, no wake locks. Confirms sleep after your delay (default `10 min`) and backdates sleep onset to when the screen turned off. Peeking at the lock screen to check the time never resets the timer.
-- **Watching Videos (Screen-On Detection)**: Handles video apps that keep the screen awake:
-  - **Touch Only *(default)***: Uses a minimal, privacy-safe Accessibility Service (`canRetrieveWindowContent="false"`) with a `1×1` invisible pass-through overlay (`FLAG_WATCH_OUTSIDE_TOUCH`) to reset the timer on any tap, 2x hold, or scroll (default `20 min`).
+- **Night Window & 24h Timeline**: Active only during your chosen hours (default `11:00 PM – 4:00 AM`) with a live 24-hour visual timeline.
+- **Screen-Off Sleep Detection**: Listens strictly to OS screen-off and unlock events. Confirms sleep after your delay (default `10m`) and backdates sleep onset to when the screen turned off. Peeking at the lock screen to check the time never resets the timer.
+- **Watching Videos (Screen-On Detection)**: Handles video apps (shorts, drama apps, YouTube, etc.) that hold `FLAG_KEEP_SCREEN_ON`:
+  - **Touch Only *(default)***: Privacy-safe Accessibility Service (`canRetrieveWindowContent="false"`) with a `1×1` invisible pass-through overlay (`FLAG_WATCH_OUTSIDE_TOUCH`) that resets the timer on any tap, 2x hold, or scroll (default `20m`).
   - **Touch + Motion**: Combines touches with an orientation-independent gravity-filtered accelerometer check that works at any hand/chest angle and ignores gentle breathing.
-  - **30-Second "Still Awake?" Grace Check**, **Auto-Pause Video** (`AudioFocus`), and **Auto-Lock Screen** (`GLOBAL_ACTION_LOCK_SCREEN`).
-- **3-Minute "Back Awake?" Prompt**: If an alarm is already scheduled, brief checks (< 3 min) stay untouched; staying actively unlocked for 3+ minutes pops a banner to **Reset**, **Extend +30m**, or **Keep** the alarm.
-- **Configurable Wake-Up Math**: Toggle between **Fixed Hours** (e.g. `7h 30m`) and **Sleep Cycles** (`3–6 × 90 min` + fall-asleep buffer), plus an optional **Latest Wake-Up Cap**.
-- **Live Status & Countdown**: Shown in-app, in the notification shade, and on the lock screen with a live ticking countdown and **Reset Timer** / **Cancel Alarm** actions.
-- **Alarm Sound & Theme**: Custom ringtone picker, smooth 20s gentle fade-in, vibration toggle, `5m / 10m / 15m` snooze, **Test Alarm (5s)**, and **Auto / Dark / Light** themes.
+  - **30-Second "Still Awake?" Banner**, **Auto-Pause Video** (`AudioFocus`), and **Auto-Lock Screen** (`GLOBAL_ACTION_LOCK_SCREEN`).
+- **3-Minute "Back Awake?" Prompt**: Brief phone checks (< 3m) leave your scheduled alarm untouched; staying actively unlocked for 3+ minutes pops a floating banner to **Reset**, **Extend +30m**, or **Keep** the alarm.
+- **Configurable Wake-Up Math**: Toggle between **Fixed Hours** (e.g. `7h 30m`) and **Sleep Cycles** (`3–6 × 90m` + fall-asleep buffer), plus an optional **Latest Wake-Up Cap**.
+- **Live Status & Countdown**: Visible in-app, in the notification shade, and on the lock screen with a zero-battery ticking countdown and **Reset Timer** / **Cancel Alarm** actions.
+- **Alarm Sound & Theme**: Custom ringtone picker, smooth 20s gentle fade-in, vibration toggle, `5m / 10m / 15m` snooze, **Test Alarm (5s)**, and **Auto / Dark / Light** Material 3 themes.
+
+---
+
+## Privacy & Battery
+
+- **Zero `INTERNET` permission** — DozeAlarm cannot send data anywhere.
+- **Cannot read screen content** — `DozeAccessibilityService` sets `canRetrieveWindowContent="false"` and only observes touch timestamps + screen-lock action.
+- **Zero overnight sensor drain** — The touch overlay and accelerometer are detached outside your night window, whenever the screen is off, and once an alarm is scheduled.
+
+---
+
+## Installation
+
+### Download APK (Recommended)
+1. Download the latest `app-release.apk` (~1.2 MB) from the **Releases** tab (or track updates automatically with **Obtainium**).
+2. Install on Android 8.0+ (API 26+).
+3. Open **DozeAlarm** and grant **Notifications**, **Exact Alarms**, and (for video detection / auto-lock) **Accessibility**.
+4. *(MIUI / HyperOS / aggressive OEMs)*: Tap **Battery & Autostart → Open** at the bottom of the app and allow **No restrictions**, **Autostart**, **Lock screen notifications**, and **Floating notifications**.
+
+### Build from Source
+Requirements: JDK 17 + Android SDK 35 (or Android Studio Ladybug+).
+
+```bash
+./gradlew testDebugUnitTest
+./gradlew assembleRelease
+adb install -r app/build/outputs/apk/release/app-release.apk
+```
+
+---
 
 ## Project Structure
 
 ```text
 app/src/main/java/com/dozealarm/
-├── DozeAlarmApp.kt                  # Initializes notification channels
+├── DozeAlarmApp.kt                  # Notification channel initialization
 ├── MainActivity.kt                  # Compose host, permissions, & ringtone picker
 ├── domain/
 │   ├── AlarmSettings.kt             # Settings & runtime state models
@@ -47,15 +93,6 @@ app/src/main/java/com/dozealarm/
     └── theme/Theme.kt               # Material 3 Dark & Light color schemes
 ```
 
-## Building & Running
+## License
 
-- **Requirements**: Android Studio (Ladybug or newer) or JDK 17 + Android SDK 35.
-- Open the project root in Android Studio or build from the terminal:
-  ```bash
-  ./gradlew testDebugUnitTest
-  ./gradlew assembleRelease
-  ```
-- Install the release APK via ADB:
-  ```bash
-  adb install -r app/build/outputs/apk/release/app-release.apk
-  ```
+Licensed under the [MIT License](LICENSE).
