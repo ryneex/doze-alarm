@@ -1,0 +1,597 @@
+package com.dozealarm.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.dozealarm.domain.AlarmRuntimeState
+import com.dozealarm.domain.AlarmSettings
+import com.dozealarm.domain.SleepWindowCalculator
+import com.dozealarm.domain.WakeMode
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import kotlin.math.roundToInt
+
+private enum class ActiveTimePicker {
+    NIGHT_START,
+    NIGHT_END,
+    LATEST_WAKE_CAP
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun DozeAlarmScreen(
+    settings: AlarmSettings,
+    runtimeState: AlarmRuntimeState,
+    needsNotificationPermission: Boolean,
+    needsExactAlarmPermission: Boolean,
+    onRequestNotificationPermission: () -> Unit,
+    onRequestExactAlarmPermission: () -> Unit,
+    onToggleMonitoring: (Boolean) -> Unit,
+    onUpdateSettings: ((AlarmSettings) -> AlarmSettings) -> Unit,
+    onCancelScheduledAlarm: () -> Unit
+) {
+    var activePicker by remember { mutableStateOf<ActiveTimePicker?>(null) }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "DozeAlarm",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text = if (settings.isMonitoringEnabled) {
+                            "Auto-alarm armed for your night window"
+                        } else {
+                            "Monitoring paused"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = settings.isMonitoringEnabled,
+                    onCheckedChange = onToggleMonitoring
+                )
+            }
+
+            // Permission prompts if needed
+            if (needsNotificationPermission || needsExactAlarmPermission) {
+                PermissionCard(
+                    needsNotificationPermission = needsNotificationPermission,
+                    needsExactAlarmPermission = needsExactAlarmPermission,
+                    onRequestNotificationPermission = onRequestNotificationPermission,
+                    onRequestExactAlarmPermission = onRequestExactAlarmPermission
+                )
+            }
+
+            // Hero status / scheduled alarm card
+            StatusHeroCard(
+                settings = settings,
+                runtimeState = runtimeState,
+                onCancelScheduledAlarm = onCancelScheduledAlarm
+            )
+
+            // Wake-up calculation settings
+            SectionCard(title = "Wake-Up Calculation") {
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    SegmentedButton(
+                        selected = settings.wakeMode == WakeMode.FIXED_DURATION,
+                        onClick = {
+                            onUpdateSettings { it.copy(wakeMode = WakeMode.FIXED_DURATION) }
+                        },
+                        shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
+                    ) {
+                        Text("Fixed Hours")
+                    }
+                    SegmentedButton(
+                        selected = settings.wakeMode == WakeMode.SLEEP_CYCLES,
+                        onClick = {
+                            onUpdateSettings { it.copy(wakeMode = WakeMode.SLEEP_CYCLES) }
+                        },
+                        shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
+                    ) {
+                        Text("Sleep Cycles")
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                if (settings.wakeMode == WakeMode.FIXED_DURATION) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Sleep duration",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Text(
+                            text = SleepWindowCalculator.formatDuration(settings.fixedSleepMinutes),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Slider(
+                        value = settings.fixedSleepMinutes.toFloat(),
+                        onValueChange = { raw ->
+                            val snapped = (raw / 15f).roundToInt() * 15
+                            onUpdateSettings { it.copy(fixedSleepMinutes = snapped.coerceIn(240, 600)) }
+                        },
+                        valueRange = 240f..600f,
+                        steps = 23
+                    )
+                } else {
+                    Text(
+                        text = "Cycles (90 min each)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(3, 4, 5, 6).forEach { count ->
+                            FilterChip(
+                                selected = settings.sleepCycles == count,
+                                onClick = {
+                                    onUpdateSettings { it.copy(sleepCycles = count) }
+                                },
+                                label = {
+                                    Text("$count (${SleepWindowCalculator.formatDuration(count * 90)})")
+                                }
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "Fall-asleep buffer",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(0, 10, 15, 20, 30).forEach { mins ->
+                            FilterChip(
+                                selected = settings.fallAsleepBufferMinutes == mins,
+                                onClick = {
+                                    onUpdateSettings { it.copy(fallAsleepBufferMinutes = mins) }
+                                },
+                                label = { Text("${mins}m") }
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Latest wake-up cap",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Text(
+                            text = if (settings.latestWakeCapEnabled) {
+                                "Never wake later than ${SleepWindowCalculator.formatMinutesOfDay(settings.latestWakeCapMinute)}"
+                            } else {
+                                "Optional safety deadline"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (settings.latestWakeCapEnabled) {
+                        TimePill(
+                            label = SleepWindowCalculator.formatMinutesOfDay(settings.latestWakeCapMinute),
+                            onClick = { activePicker = ActiveTimePicker.LATEST_WAKE_CAP },
+                            modifier = Modifier.padding(end = 12.dp)
+                        )
+                    }
+                    Switch(
+                        checked = settings.latestWakeCapEnabled,
+                        onCheckedChange = { enabled ->
+                            onUpdateSettings { it.copy(latestWakeCapEnabled = enabled) }
+                        }
+                    )
+                }
+            }
+
+            // Night window & inactivity detection settings
+            SectionCard(title = "Night Window & Detection") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "Active window",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Text(
+                            text = "Only detect sleep during these hours",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TimePill(
+                        label = "From ${SleepWindowCalculator.formatMinutesOfDay(settings.nightWindowStartMinute)}",
+                        onClick = { activePicker = ActiveTimePicker.NIGHT_START },
+                        modifier = Modifier.weight(1f)
+                    )
+                    TimePill(
+                        label = "To ${SleepWindowCalculator.formatMinutesOfDay(settings.nightWindowEndMinute)}",
+                        onClick = { activePicker = ActiveTimePicker.NIGHT_END },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "Confirm sleep after screen stays off for",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(10, 15, 20, 30, 45).forEach { mins ->
+                        FilterChip(
+                            selected = settings.inactivityMinutes == mins,
+                            onClick = {
+                                onUpdateSettings { it.copy(inactivityMinutes = mins) }
+                            },
+                            label = { Text("${mins}m") }
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+    }
+
+    // Time picker modal
+    activePicker?.let { picker ->
+        val initialMinutes = when (picker) {
+            ActiveTimePicker.NIGHT_START -> settings.nightWindowStartMinute
+            ActiveTimePicker.NIGHT_END -> settings.nightWindowEndMinute
+            ActiveTimePicker.LATEST_WAKE_CAP -> settings.latestWakeCapMinute
+        }
+        val title = when (picker) {
+            ActiveTimePicker.NIGHT_START -> "Night window start"
+            ActiveTimePicker.NIGHT_END -> "Night window end"
+            ActiveTimePicker.LATEST_WAKE_CAP -> "Latest wake-up cap"
+        }
+
+        TimePickerModal(
+            title = title,
+            initialHour = initialMinutes / 60,
+            initialMinute = initialMinutes % 60,
+            onDismiss = { activePicker = null },
+            onConfirm = { hour, minute ->
+                val totalMinutes = hour * 60 + minute
+                onUpdateSettings { current ->
+                    when (picker) {
+                        ActiveTimePicker.NIGHT_START -> current.copy(nightWindowStartMinute = totalMinutes)
+                        ActiveTimePicker.NIGHT_END -> current.copy(nightWindowEndMinute = totalMinutes)
+                        ActiveTimePicker.LATEST_WAKE_CAP -> current.copy(latestWakeCapMinute = totalMinutes)
+                    }
+                }
+                activePicker = null
+            }
+        )
+    }
+}
+
+@Composable
+private fun StatusHeroCard(
+    settings: AlarmSettings,
+    runtimeState: AlarmRuntimeState,
+    onCancelScheduledAlarm: () -> Unit
+) {
+    val zone = ZoneId.systemDefault()
+    val nowMs = System.currentTimeMillis()
+    val scheduledMs = runtimeState.scheduledAlarmEpochMillis?.takeIf { it > nowMs }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (scheduledMs != null) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surface
+            }
+        ),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (scheduledMs != null) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+            } else {
+                MaterialTheme.colorScheme.outline
+            }
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp)
+        ) {
+            if (scheduledMs != null) {
+                val alarmTime = SleepWindowCalculator.formatTime(
+                    Instant.ofEpochMilli(scheduledMs).atZone(zone)
+                )
+                val sleepTime = runtimeState.detectedSleepEpochMillis?.let {
+                    SleepWindowCalculator.formatTime(Instant.ofEpochMilli(it).atZone(zone))
+                }
+
+                Text(
+                    text = "AUTO-ALARM SCHEDULED",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = alarmTime,
+                    fontSize = 42.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                if (sleepTime != null) {
+                    Text(
+                        text = "Fell asleep around $sleepTime",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                    )
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+                OutlinedButton(onClick = onCancelScheduledAlarm) {
+                    Text("Cancel Alarm")
+                }
+            } else {
+                val previewWake = SleepWindowCalculator.calculateWakeUpTime(
+                    detectedSleepAt = ZonedDateTime.now(zone),
+                    settings = settings
+                )
+                val previewText = SleepWindowCalculator.formatTime(previewWake)
+                val summary = when (settings.wakeMode) {
+                    WakeMode.FIXED_DURATION ->
+                        "Fixed ${SleepWindowCalculator.formatDuration(settings.fixedSleepMinutes)}"
+                    WakeMode.SLEEP_CYCLES ->
+                        "${settings.sleepCycles} cycles + ${settings.fallAsleepBufferMinutes}m buffer (${
+                            SleepWindowCalculator.formatDuration(settings.targetSleepMinutes())
+                        })"
+                }
+
+                Text(
+                    text = "IF YOU FELL ASLEEP NOW",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = previewText,
+                    fontSize = 38.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = summary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionCard(
+    needsNotificationPermission: Boolean,
+    needsExactAlarmPermission: Boolean,
+    onRequestNotificationPermission: () -> Unit,
+    onRequestExactAlarmPermission: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "Permissions needed for reliable alarms",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (needsNotificationPermission) {
+                    Button(
+                        onClick = onRequestNotificationPermission,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary
+                        )
+                    ) {
+                        Text("Allow Notifications")
+                    }
+                }
+                if (needsExactAlarmPermission) {
+                    Button(
+                        onClick = onRequestExactAlarmPermission,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.secondary
+                        )
+                    ) {
+                        Text("Allow Exact Alarms")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionCard(
+    title: String,
+    content: @Composable () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            content()
+        }
+    }
+}
+
+@Composable
+private fun TimePill(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimePickerModal(
+    title: String,
+    initialHour: Int,
+    initialMinute: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (hour: Int, minute: Int) -> Unit
+) {
+    val state = rememberTimePickerState(
+        initialHour = initialHour,
+        initialMinute = initialMinute,
+        is24Hour = false
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { TimePicker(state = state) },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(state.hour, state.minute) }) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}

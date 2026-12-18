@@ -1,0 +1,121 @@
+package com.dozealarm.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.dozealarm.domain.AlarmRuntimeState
+import com.dozealarm.domain.AlarmSettings
+import com.dozealarm.domain.WakeMode
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "doze_alarm_prefs")
+
+class SettingsRepository(private val context: Context) {
+
+    private object Keys {
+        val MONITORING_ENABLED = booleanPreferencesKey("monitoring_enabled")
+        val NIGHT_START_MINUTE = intPreferencesKey("night_start_minute")
+        val NIGHT_END_MINUTE = intPreferencesKey("night_end_minute")
+        val INACTIVITY_MINUTES = intPreferencesKey("inactivity_minutes")
+        val WAKE_MODE = stringPreferencesKey("wake_mode")
+        val FIXED_SLEEP_MINUTES = intPreferencesKey("fixed_sleep_minutes")
+        val SLEEP_CYCLES = intPreferencesKey("sleep_cycles")
+        val FALL_ASLEEP_BUFFER_MINUTES = intPreferencesKey("fall_asleep_buffer_minutes")
+        val LATEST_WAKE_CAP_ENABLED = booleanPreferencesKey("latest_wake_cap_enabled")
+        val LATEST_WAKE_CAP_MINUTE = intPreferencesKey("latest_wake_cap_minute")
+
+        val PENDING_SCREEN_OFF_MS = longPreferencesKey("pending_screen_off_ms")
+        val DETECTED_SLEEP_MS = longPreferencesKey("detected_sleep_ms")
+        val SCHEDULED_ALARM_MS = longPreferencesKey("scheduled_alarm_ms")
+    }
+
+    val settingsFlow: Flow<AlarmSettings> = context.dataStore.data.map { prefs ->
+        val mode = prefs[Keys.WAKE_MODE]?.let {
+            runCatching { WakeMode.valueOf(it) }.getOrNull()
+        } ?: WakeMode.FIXED_DURATION
+
+        AlarmSettings(
+            isMonitoringEnabled = prefs[Keys.MONITORING_ENABLED] ?: true,
+            nightWindowStartMinute = prefs[Keys.NIGHT_START_MINUTE] ?: (23 * 60),
+            nightWindowEndMinute = prefs[Keys.NIGHT_END_MINUTE] ?: (4 * 60),
+            inactivityMinutes = prefs[Keys.INACTIVITY_MINUTES] ?: 20,
+            wakeMode = mode,
+            fixedSleepMinutes = prefs[Keys.FIXED_SLEEP_MINUTES] ?: (7 * 60 + 30),
+            sleepCycles = prefs[Keys.SLEEP_CYCLES] ?: 5,
+            fallAsleepBufferMinutes = prefs[Keys.FALL_ASLEEP_BUFFER_MINUTES] ?: 15,
+            latestWakeCapEnabled = prefs[Keys.LATEST_WAKE_CAP_ENABLED] ?: false,
+            latestWakeCapMinute = prefs[Keys.LATEST_WAKE_CAP_MINUTE] ?: (9 * 60)
+        )
+    }
+
+    val runtimeStateFlow: Flow<AlarmRuntimeState> = context.dataStore.data.map { prefs ->
+        AlarmRuntimeState(
+            pendingScreenOffEpochMillis = prefs[Keys.PENDING_SCREEN_OFF_MS],
+            detectedSleepEpochMillis = prefs[Keys.DETECTED_SLEEP_MS],
+            scheduledAlarmEpochMillis = prefs[Keys.SCHEDULED_ALARM_MS]
+        )
+    }
+
+    suspend fun getSettings(): AlarmSettings = settingsFlow.first()
+
+    suspend fun getRuntimeState(): AlarmRuntimeState = runtimeStateFlow.first()
+
+    suspend fun updateSettings(transform: (AlarmSettings) -> AlarmSettings) {
+        val current = getSettings()
+        val updated = transform(current)
+        context.dataStore.edit { prefs ->
+            prefs[Keys.MONITORING_ENABLED] = updated.isMonitoringEnabled
+            prefs[Keys.NIGHT_START_MINUTE] = updated.nightWindowStartMinute
+            prefs[Keys.NIGHT_END_MINUTE] = updated.nightWindowEndMinute
+            prefs[Keys.INACTIVITY_MINUTES] = updated.inactivityMinutes
+            prefs[Keys.WAKE_MODE] = updated.wakeMode.name
+            prefs[Keys.FIXED_SLEEP_MINUTES] = updated.fixedSleepMinutes
+            prefs[Keys.SLEEP_CYCLES] = updated.sleepCycles
+            prefs[Keys.FALL_ASLEEP_BUFFER_MINUTES] = updated.fallAsleepBufferMinutes
+            prefs[Keys.LATEST_WAKE_CAP_ENABLED] = updated.latestWakeCapEnabled
+            prefs[Keys.LATEST_WAKE_CAP_MINUTE] = updated.latestWakeCapMinute
+        }
+    }
+
+    suspend fun setPendingScreenOff(epochMillis: Long?) {
+        context.dataStore.edit { prefs ->
+            if (epochMillis == null) {
+                prefs.remove(Keys.PENDING_SCREEN_OFF_MS)
+            } else {
+                prefs[Keys.PENDING_SCREEN_OFF_MS] = epochMillis
+            }
+        }
+    }
+
+    suspend fun setScheduledAlarm(detectedSleepMillis: Long?, alarmEpochMillis: Long?) {
+        context.dataStore.edit { prefs ->
+            prefs.remove(Keys.PENDING_SCREEN_OFF_MS)
+            if (detectedSleepMillis == null) {
+                prefs.remove(Keys.DETECTED_SLEEP_MS)
+            } else {
+                prefs[Keys.DETECTED_SLEEP_MS] = detectedSleepMillis
+            }
+            if (alarmEpochMillis == null) {
+                prefs.remove(Keys.SCHEDULED_ALARM_MS)
+            } else {
+                prefs[Keys.SCHEDULED_ALARM_MS] = alarmEpochMillis
+            }
+        }
+    }
+
+    suspend fun clearAllRuntimeState() {
+        context.dataStore.edit { prefs ->
+            prefs.remove(Keys.PENDING_SCREEN_OFF_MS)
+            prefs.remove(Keys.DETECTED_SLEEP_MS)
+            prefs.remove(Keys.SCHEDULED_ALARM_MS)
+        }
+    }
+}

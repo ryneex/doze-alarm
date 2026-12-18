@@ -1,0 +1,169 @@
+package com.dozealarm.alarm
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import androidx.core.app.NotificationCompat
+import com.dozealarm.MainActivity
+import com.dozealarm.R
+import com.dozealarm.domain.SleepWindowCalculator
+import com.dozealarm.ui.AlarmRingActivity
+import java.time.Instant
+import java.time.ZoneId
+
+object NotificationHelper {
+
+    const val CHANNEL_MONITOR = "doze_monitor"
+    const val CHANNEL_SCHEDULED = "doze_scheduled"
+    const val CHANNEL_RINGING = "doze_ringing"
+
+    const val NOTIF_ID_MONITOR = 1001
+    const val NOTIF_ID_SCHEDULED = 1002
+    const val NOTIF_ID_RINGING = 1003
+
+    fun createChannels(context: Context) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+
+        val monitorChannel = NotificationChannel(
+            CHANNEL_MONITOR,
+            "Night Sleep Monitor",
+            NotificationManager.IMPORTANCE_MIN
+        ).apply {
+            description = "Silent persistent indicator while DozeAlarm watches your night window."
+            setShowBadge(false)
+        }
+
+        val scheduledChannel = NotificationChannel(
+            CHANNEL_SCHEDULED,
+            "Auto-Scheduled Alarms",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "Silent confirmation when DozeAlarm automatically sets your wake-up alarm."
+        }
+
+        val ringingChannel = NotificationChannel(
+            CHANNEL_RINGING,
+            "Wake-Up Alarm",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Full-screen wake-up alarm alerts."
+            setSound(null, null) // Audio is handled directly by AlarmRingService on USAGE_ALARM
+            enableVibration(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+
+        manager.createNotificationChannels(
+            listOf(monitorChannel, scheduledChannel, ringingChannel)
+        )
+    }
+
+    fun buildMonitorNotification(context: Context, subtitle: String): Notification {
+        val openIntent = PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        return NotificationCompat.Builder(context, CHANNEL_MONITOR)
+            .setSmallIcon(R.drawable.ic_moon)
+            .setContentTitle("DozeAlarm active")
+            .setContentText(subtitle)
+            .setOngoing(true)
+            .setSilent(true)
+            .setContentIntent(openIntent)
+            .build()
+    }
+
+    fun showScheduledAlarmNotification(
+        context: Context,
+        detectedSleepMillis: Long,
+        alarmEpochMillis: Long
+    ) {
+        val zone = ZoneId.systemDefault()
+        val alarmText = SleepWindowCalculator.formatTime(
+            Instant.ofEpochMilli(alarmEpochMillis).atZone(zone)
+        )
+        val sleepText = SleepWindowCalculator.formatTime(
+            Instant.ofEpochMilli(detectedSleepMillis).atZone(zone)
+        )
+
+        val openIntent = PendingIntent.getActivity(
+            context,
+            1,
+            Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val cancelIntent = PendingIntent.getBroadcast(
+            context,
+            2,
+            Intent(context, AlarmActionReceiver::class.java).apply {
+                action = AlarmActionReceiver.ACTION_CANCEL_SCHEDULED
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_SCHEDULED)
+            .setSmallIcon(R.drawable.ic_moon)
+            .setContentTitle("Auto-alarm set for $alarmText")
+            .setContentText("Detected sleep around $sleepText")
+            .setSilent(true)
+            .setContentIntent(openIntent)
+            .addAction(0, "Cancel Alarm", cancelIntent)
+            .build()
+
+        context.getSystemService(NotificationManager::class.java)
+            .notify(NOTIF_ID_SCHEDULED, notification)
+    }
+
+    fun cancelScheduledAlarmNotification(context: Context) {
+        context.getSystemService(NotificationManager::class.java)
+            .cancel(NOTIF_ID_SCHEDULED)
+    }
+
+    fun buildRingingNotification(context: Context): Notification {
+        val fullScreenIntent = PendingIntent.getActivity(
+            context,
+            10,
+            Intent(context, AlarmRingActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val dismissIntent = PendingIntent.getBroadcast(
+            context,
+            11,
+            Intent(context, AlarmActionReceiver::class.java).apply {
+                action = AlarmActionReceiver.ACTION_DISMISS_RINGING
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val snoozeIntent = PendingIntent.getBroadcast(
+            context,
+            12,
+            Intent(context, AlarmActionReceiver::class.java).apply {
+                action = AlarmActionReceiver.ACTION_SNOOZE_RINGING
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        return NotificationCompat.Builder(context, CHANNEL_RINGING)
+            .setSmallIcon(R.drawable.ic_moon)
+            .setContentTitle("Time to wake up")
+            .setContentText("DozeAlarm auto-scheduled wake-up")
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setFullScreenIntent(fullScreenIntent, true)
+            .addAction(0, "Snooze 10m", snoozeIntent)
+            .addAction(0, "Dismiss", dismissIntent)
+            .build()
+    }
+}
