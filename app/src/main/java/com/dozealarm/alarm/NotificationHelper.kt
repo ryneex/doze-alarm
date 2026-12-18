@@ -19,7 +19,8 @@ import java.time.ZoneId
 object NotificationHelper {
 
     private const val LEGACY_CHANNEL_MONITOR = "doze_monitor"
-    const val CHANNEL_MONITOR = "doze_monitor_v2"
+    private const val LEGACY_CHANNEL_MONITOR_V2 = "doze_monitor_v2"
+    const val CHANNEL_MONITOR = "doze_monitor_v3"
     const val CHANNEL_SCHEDULED = "doze_scheduled"
     const val CHANNEL_RINGING = "doze_ringing"
     const val CHANNEL_GRACE = "doze_grace"
@@ -32,18 +33,20 @@ object NotificationHelper {
 
     fun createChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
-        // Remove legacy IMPORTANCE_MIN channel so the status stays visible in the notification shade
+        // Remove legacy channels so the live status stays visible in both the shade and lock screen
         manager.deleteNotificationChannel(LEGACY_CHANNEL_MONITOR)
+        manager.deleteNotificationChannel(LEGACY_CHANNEL_MONITOR_V2)
 
         val monitorChannel = NotificationChannel(
             CHANNEL_MONITOR,
             "Live Sleep Status",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Silent live status in your notification shade showing what DozeAlarm currently thinks."
+            description = "Silent live status in your notification shade and lock screen showing what DozeAlarm currently thinks."
             setShowBadge(false)
             setSound(null, null)
             enableVibration(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
 
         val scheduledChannel = NotificationChannel(
@@ -52,6 +55,7 @@ object NotificationHelper {
             NotificationManager.IMPORTANCE_LOW
         ).apply {
             description = "Silent confirmation when DozeAlarm automatically sets your wake-up alarm."
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
 
         val graceChannel = NotificationChannel(
@@ -62,6 +66,7 @@ object NotificationHelper {
             description = "Subtle 30-second heads-up before pausing video and locking the screen."
             setSound(null, null)
             enableVibration(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
 
         val ringingChannel = NotificationChannel(
@@ -96,6 +101,7 @@ object NotificationHelper {
             .setOngoing(true)
             .setSilent(true)
             .setOnlyAlertOnce(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(openIntent)
 
         // Show Android's native zero-battery ticking countdown when a sleep check timer is active
@@ -172,6 +178,7 @@ object NotificationHelper {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setSilent(true)
             .setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .addAction(0, "I'm Awake", awakeIntent)
             .build()
 
@@ -221,6 +228,7 @@ object NotificationHelper {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setSilent(true)
             .setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .addAction(0, "Reset", resetIntent)
             .addAction(0, "Extend +30m", extendIntent)
             .addAction(0, "Keep", keepIntent)
@@ -269,6 +277,7 @@ object NotificationHelper {
             .setContentTitle("Auto-alarm set for $alarmText")
             .setContentText("Detected sleep around $sleepText")
             .setSilent(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(openIntent)
             .addAction(0, "Cancel Alarm", cancelIntent)
             .build()
