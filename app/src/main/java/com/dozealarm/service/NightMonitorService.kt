@@ -56,9 +56,6 @@ class NightMonitorService : Service() {
     private var lastActivityMs: Long = 0L
 
     @Volatile
-    private var sessionActivityCount: Int = 0
-
-    @Volatile
     private var inGracePeriod: Boolean = false
 
     private var lastNotificationUpdateMs: Long = 0L
@@ -186,7 +183,6 @@ class NightMonitorService : Service() {
                 repository.setPendingScreenOff(null)
             }
             lastActivityMs = System.currentTimeMillis()
-            sessionActivityCount = 0
             syncScreenOnWatcher(forceNotificationRefresh = true)
         }
     }
@@ -195,7 +191,6 @@ class NightMonitorService : Service() {
         val wasInGrace = inGracePeriod
         inGracePeriod = false
         lastActivityMs = timestampMs
-        sessionActivityCount += 1
         NotificationHelper.cancelStillAwakeGraceNotification(applicationContext)
         if (screenOnWatchJob?.isActive == true) {
             scheduleScreenOnInactivityTimer()
@@ -503,11 +498,10 @@ class NightMonitorService : Service() {
             ScreenOnDetectionMode.TOUCH_ONLY -> "Touch Only"
             ScreenOnDetectionMode.TOUCH_AND_MOTION -> "Touch + Motion"
         }
-        val countSuffix = if (sessionActivityCount > 0) " · $sessionActivityCount touches" else ""
         return MonitorStatus(
             phase = MonitorPhase.WATCHING_SCREEN_ON,
             headline = "Awake · $modeLabel",
-            detail = "Last activity $activeText$countSuffix · Check at $triggerText",
+            detail = "Last activity $activeText · Check at $triggerText",
             lastActivityEpochMillis = lastActiveMs,
             triggerAtEpochMillis = triggerAtMs
         )
