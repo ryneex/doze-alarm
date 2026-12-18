@@ -191,13 +191,16 @@ fun DozeAlarmScreen(
                 }
             }
 
-            // Permission prompts if needed
-            if (needsNotificationPermission || needsExactAlarmPermission) {
+            // Permission prompts if needed (including Accessibility for screen-on touch detection)
+            val needsAccessibilityPermission = settings.screenOnDetectionEnabled && !isAccessibilityEnabled
+            if (needsNotificationPermission || needsExactAlarmPermission || needsAccessibilityPermission) {
                 PermissionCard(
                     needsNotificationPermission = needsNotificationPermission,
                     needsExactAlarmPermission = needsExactAlarmPermission,
+                    needsAccessibilityPermission = needsAccessibilityPermission,
                     onRequestNotificationPermission = onRequestNotificationPermission,
-                    onRequestExactAlarmPermission = onRequestExactAlarmPermission
+                    onRequestExactAlarmPermission = onRequestExactAlarmPermission,
+                    onOpenAccessibilitySettings = onOpenAccessibilitySettings
                 )
             }
 
@@ -1072,12 +1075,15 @@ private fun NightWindowTimelineBar(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PermissionCard(
     needsNotificationPermission: Boolean,
     needsExactAlarmPermission: Boolean,
+    needsAccessibilityPermission: Boolean,
     onRequestNotificationPermission: () -> Unit,
-    onRequestExactAlarmPermission: () -> Unit
+    onRequestExactAlarmPermission: () -> Unit,
+    onOpenAccessibilitySettings: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -1091,12 +1097,15 @@ private fun PermissionCard(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = "Permissions needed for reliable alarms",
+                text = "Permissions needed for full sleep detection",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSecondaryContainer
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 if (needsNotificationPermission) {
                     Button(
                         onClick = onRequestNotificationPermission,
@@ -1115,6 +1124,16 @@ private fun PermissionCard(
                         )
                     ) {
                         Text("Allow Exact Alarms")
+                    }
+                }
+                if (needsAccessibilityPermission) {
+                    Button(
+                        onClick = onOpenAccessibilitySettings,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.secondary
+                        )
+                    ) {
+                        Text("Enable Touch & Auto-Lock")
                     }
                 }
             }

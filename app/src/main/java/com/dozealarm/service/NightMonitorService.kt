@@ -278,10 +278,28 @@ class NightMonitorService : Service() {
             return
         }
 
+        // If Touch Only mode is selected without Accessibility permission, warn clearly instead
+        // of running a timer that cannot see user touches.
+        if (settings.screenOnDetectionMode == ScreenOnDetectionMode.TOUCH_ONLY &&
+            !DozeAccessibilityService.isEnabled()
+        ) {
+            stopScreenOnWatcher()
+            publishStatus(
+                MonitorStatus(
+                    phase = MonitorPhase.OUTSIDE_NIGHT_WINDOW,
+                    headline = "Touch permission needed",
+                    detail = "Open DozeAlarm and enable Accessibility Service so touches reset the timer"
+                ),
+                forceNotification = true
+            )
+            return
+        }
+
         if (lastActivityMs == 0L) {
             lastActivityMs = nowMs
         }
 
+        DozeAccessibilityService.setTouchOverlayActive(true)
         if (settings.screenOnDetectionMode == ScreenOnDetectionMode.TOUCH_AND_MOTION) {
             motionMonitor.start()
         } else {
@@ -424,6 +442,7 @@ class NightMonitorService : Service() {
         screenOnWatchJob?.cancel()
         screenOnWatchJob = null
         motionMonitor.stop()
+        DozeAccessibilityService.setTouchOverlayActive(false)
         NotificationHelper.cancelStillAwakeGraceNotification(applicationContext)
     }
 
@@ -431,7 +450,7 @@ class NightMonitorService : Service() {
         MonitorStatusHolder.update(status)
         val now = System.currentTimeMillis()
         val phaseChanged = status.phase != lastPublishedPhase
-        if (forceNotification || phaseChanged || now - lastNotificationUpdateMs >= 30_000L) {
+        if (forceNotification || phaseChanged || now - lastNotificationUpdateMs >= 2_000L) {
             lastPublishedPhase = status.phase
             lastNotificationUpdateMs = now
             NotificationHelper.updateMonitorNotification(applicationContext, status)
