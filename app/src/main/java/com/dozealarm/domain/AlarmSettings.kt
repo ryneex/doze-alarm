@@ -12,6 +12,12 @@ enum class ScreenOnDetectionMode {
     TOUCH_AND_MOTION
 }
 
+enum class AppThemeMode {
+    SYSTEM,
+    DARK,
+    LIGHT
+}
+
 data class AlarmSettings(
     val isMonitoringEnabled: Boolean = true,
     /** Minutes since midnight, e.g. 23 * 60 = 11:00 PM */
@@ -19,7 +25,7 @@ data class AlarmSettings(
     /** Minutes since midnight, e.g. 4 * 60 = 4:00 AM */
     val nightWindowEndMinute: Int = 4 * 60,
     /** Minutes screen must stay off before assuming the user fell asleep */
-    val inactivityMinutes: Int = 20,
+    val inactivityMinutes: Int = 10,
     val wakeMode: WakeMode = WakeMode.FIXED_DURATION,
     /** Total sleep duration in minutes when wakeMode == FIXED_DURATION (default 7h 30m) */
     val fixedSleepMinutes: Int = 7 * 60 + 30,
@@ -49,7 +55,9 @@ data class AlarmSettings(
     /** Vibrate while the alarm is ringing */
     val vibrateOnAlarm: Boolean = true,
     /** Snooze length in minutes (5, 10, or 15) */
-    val snoozeMinutes: Int = 10
+    val snoozeMinutes: Int = 10,
+    /** App theme preference: follow system, always dark, or always light */
+    val themeMode: AppThemeMode = AppThemeMode.SYSTEM
 ) {
     fun targetSleepMinutes(): Int = when (wakeMode) {
         WakeMode.FIXED_DURATION -> fixedSleepMinutes

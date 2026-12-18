@@ -98,7 +98,7 @@ class MainActivity : ComponentActivity() {
             )
             val monitorStatus by MonitorStatusHolder.status.collectAsStateWithLifecycle()
 
-            DozeAlarmTheme {
+            DozeAlarmTheme(themeMode = settings.themeMode) {
                 DozeAlarmScreen(
                     settings = settings,
                     runtimeState = runtimeState,

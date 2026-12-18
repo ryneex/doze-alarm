@@ -7,25 +7,43 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dozealarm.alarm.AlarmActionReceiver
+import com.dozealarm.data.SettingsRepository
+import com.dozealarm.domain.AlarmSettings
 import com.dozealarm.domain.SleepWindowCalculator
 import com.dozealarm.ui.theme.DozeAlarmTheme
 import java.time.ZonedDateTime
@@ -61,9 +79,25 @@ class AlarmRingActivity : ComponentActivity() {
         }
 
         val currentTime = SleepWindowCalculator.formatTime(ZonedDateTime.now())
+        val repository = SettingsRepository(applicationContext)
 
         setContent {
-            DozeAlarmTheme {
+            val settings by repository.settingsFlow.collectAsStateWithLifecycle(
+                initialValue = AlarmSettings()
+            )
+            DozeAlarmTheme(themeMode = settings.themeMode) {
+                val pulseTransition = rememberInfiniteTransition(label = "alarmHalo")
+                val haloScale by pulseTransition.animateFloat(
+                    initialValue = 0.88f,
+                    targetValue = 1.12f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Reverse
+                    ),
+                    label = "haloScale"
+                )
+                val primaryColor = MaterialTheme.colorScheme.primary
+
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -75,29 +109,52 @@ class AlarmRingActivity : ComponentActivity() {
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(
-                            text = if (isTest) "TEST ALARM" else "DOZEALARM",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = currentTime,
-                            fontSize = 60.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = when {
-                                isTest -> "Testing your alarm sound & lock screen"
-                                sleptDurationText != null -> "Time to wake up · $sleptDurationText"
-                                else -> "Time to wake up"
-                            },
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(56.dp))
+                        Box(contentAlignment = Alignment.Center) {
+                            Box(
+                                modifier = Modifier
+                                    .size((230 * haloScale).dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.radialGradient(
+                                            colors = listOf(
+                                                primaryColor.copy(alpha = 0.28f),
+                                                primaryColor.copy(alpha = 0.08f),
+                                                Color.Transparent
+                                            )
+                                        )
+                                    )
+                            )
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = if (isTest) "TEST ALARM" else "DOZEALARM",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    letterSpacing = 2.sp,
+                                    color = primaryColor
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Text(
+                                    text = currentTime,
+                                    style = TextStyle(
+                                        fontSize = 62.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFeatureSettings = "tnum",
+                                        color = MaterialTheme.colorScheme.onBackground
+                                    )
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = when {
+                                        isTest -> "Testing sound & lock-screen wakeup"
+                                        sleptDurationText != null -> "Time to wake up · $sleptDurationText"
+                                        else -> "Time to wake up"
+                                    },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(52.dp))
                         Button(
                             onClick = {
                                 sendBroadcast(
@@ -107,7 +164,7 @@ class AlarmRingActivity : ComponentActivity() {
                                 )
                                 finish()
                             },
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(28.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(60.dp)
@@ -115,7 +172,7 @@ class AlarmRingActivity : ComponentActivity() {
                             Text("Dismiss", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                         }
                         if (!isTest) {
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(14.dp))
                             OutlinedButton(
                                 onClick = {
                                     sendBroadcast(
@@ -125,7 +182,7 @@ class AlarmRingActivity : ComponentActivity() {
                                     )
                                     finish()
                                 },
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(28.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(54.dp)

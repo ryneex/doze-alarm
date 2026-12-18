@@ -1,6 +1,13 @@
 package com.dozealarm.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,12 +58,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dozealarm.domain.AlarmRuntimeState
 import com.dozealarm.domain.AlarmSettings
+import com.dozealarm.domain.AppThemeMode
 import com.dozealarm.domain.MonitorPhase
 import com.dozealarm.domain.MonitorStatus
 import com.dozealarm.domain.ScreenOnDetectionMode
@@ -64,6 +77,7 @@ import com.dozealarm.domain.SleepWindowCalculator
 import com.dozealarm.domain.WakeMode
 import kotlinx.coroutines.delay
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlin.math.roundToInt
@@ -112,16 +126,16 @@ fun DozeAlarmScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 20.dp),
+                .padding(horizontal = 20.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Header
+            // Header with quick theme toggle & master switch
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "DozeAlarm",
                         style = MaterialTheme.typography.headlineMedium,
@@ -130,18 +144,51 @@ fun DozeAlarmScreen(
                     )
                     Text(
                         text = if (settings.isMonitoringEnabled) {
-                            "Auto-alarm armed for your night window"
+                            "Passive night-window sleep alarm"
                         } else {
                             "Monitoring paused"
                         },
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Switch(
-                    checked = settings.isMonitoringEnabled,
-                    onCheckedChange = onToggleMonitoring
-                )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    val themeLabel = when (settings.themeMode) {
+                        AppThemeMode.SYSTEM -> "Auto"
+                        AppThemeMode.DARK -> "Dark"
+                        AppThemeMode.LIGHT -> "Light"
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+                        modifier = Modifier.clickable {
+                            val next = when (settings.themeMode) {
+                                AppThemeMode.SYSTEM -> AppThemeMode.DARK
+                                AppThemeMode.DARK -> AppThemeMode.LIGHT
+                                AppThemeMode.LIGHT -> AppThemeMode.SYSTEM
+                            }
+                            onUpdateSettings { it.copy(themeMode = next) }
+                        }
+                    ) {
+                        Text(
+                            text = themeLabel,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    Switch(
+                        checked = settings.isMonitoringEnabled,
+                        onCheckedChange = onToggleMonitoring
+                    )
+                }
             }
 
             // Permission prompts if needed
@@ -154,7 +201,7 @@ fun DozeAlarmScreen(
                 )
             }
 
-            // Hero status / scheduled alarm card
+            // Atmospheric hero status / scheduled alarm card
             StatusHeroCard(
                 settings = settings,
                 runtimeState = runtimeState,
@@ -164,7 +211,10 @@ fun DozeAlarmScreen(
             )
 
             // Wake-up calculation settings
-            SectionCard(title = "Wake-Up Calculation") {
+            SectionCard(
+                title = "Wake-Up Calculation",
+                accentColor = MaterialTheme.colorScheme.primary
+            ) {
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     SegmentedButton(
                         selected = settings.wakeMode == WakeMode.FIXED_DURATION,
@@ -256,7 +306,7 @@ fun DozeAlarmScreen(
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Row(
@@ -295,28 +345,11 @@ fun DozeAlarmScreen(
                 }
             }
 
-            // Night window & inactivity detection settings
-            SectionCard(title = "Night Window & Detection") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "Active window",
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                        Text(
-                            text = "Only detect sleep during these hours",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
+            // Night window & screen-off detection settings
+            SectionCard(
+                title = "Night Window & Screen-Off",
+                accentColor = MaterialTheme.colorScheme.secondary
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -333,6 +366,12 @@ fun DozeAlarmScreen(
                         modifier = Modifier.weight(1f)
                     )
                 }
+
+                Spacer(modifier = Modifier.height(14.dp))
+                NightWindowTimelineBar(
+                    startMinute = settings.nightWindowStartMinute,
+                    endMinute = settings.nightWindowEndMinute
+                )
 
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
@@ -355,7 +394,10 @@ fun DozeAlarmScreen(
             }
 
             // Screen-on video sleep detection (e.g. Melolo / YouTube auto-play)
-            SectionCard(title = "Watching Videos (Screen-On)") {
+            SectionCard(
+                title = "Watching Videos (Screen-On)",
+                accentColor = Color(0xFF10B981)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -465,7 +507,7 @@ fun DozeAlarmScreen(
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
                     Spacer(modifier = Modifier.height(10.dp))
 
                     Row(
@@ -505,7 +547,10 @@ fun DozeAlarmScreen(
             }
 
             // Alarm Sound, Snooze & Test card
-            SectionCard(title = "Alarm Sound & Snooze") {
+            SectionCard(
+                title = "Alarm Sound & Snooze",
+                accentColor = Color(0xFFF97316)
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -594,7 +639,7 @@ fun DozeAlarmScreen(
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
                 Spacer(modifier = Modifier.height(14.dp))
 
                 OutlinedButton(
@@ -615,19 +660,37 @@ fun DozeAlarmScreen(
                 }
             }
 
-            // Quick App Info / Battery shortcut for MIUI/OEM reliability
-            SectionCard(title = "Background Reliability") {
-                Text(
-                    text = "For reliable overnight alarms on MIUI/HyperOS, set Battery saver to No restrictions and allow Autostart & Lock screen notifications.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                OutlinedButton(
-                    onClick = onOpenAppInfo,
-                    modifier = Modifier.fillMaxWidth()
+            // Compact Background Reliability footer strip
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Open App Info & Battery Settings")
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Battery & Autostart",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Allow unrestricted battery & lock-screen popups",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    TextButton(onClick = onOpenAppInfo) {
+                        Text("Open")
+                    }
                 }
             }
 
@@ -691,12 +754,22 @@ private fun StatusHeroCard(
         }
     }
 
-    val remainingSeconds = monitorStatus.triggerAtEpochMillis
-        ?.let { ((it - nowMs) / 1_000L).coerceAtLeast(0L) }
-    val countdownLabel = if (isCountdownActive && remainingSeconds != null) {
-        val m = remainingSeconds / 60
-        val s = remainingSeconds % 60
-        String.format("%02d:%02d", m, s)
+    val remainingMs = monitorStatus.triggerAtEpochMillis?.let { (it - nowMs).coerceAtLeast(0L) }
+    val totalWindowMs = when (monitorStatus.phase) {
+        MonitorPhase.GRACE_PERIOD -> 30_000L
+        MonitorPhase.WAITING_SCREEN_OFF_CONFIRM -> settings.inactivityMinutes * 60_000L
+        MonitorPhase.WATCHING_SCREEN_ON -> settings.screenOnInactivityMinutes * 60_000L
+        else -> null
+    }
+    val countdownProgress = if (isCountdownActive && remainingMs != null && totalWindowMs != null && totalWindowMs > 0L) {
+        (remainingMs.toFloat() / totalWindowMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        null
+    }
+
+    val countdownLabel = if (isCountdownActive && remainingMs != null) {
+        val totalSec = remainingMs / 1_000L
+        String.format("%02d:%02d", totalSec / 60, totalSec % 60)
     } else {
         null
     }
@@ -704,89 +777,139 @@ private fun StatusHeroCard(
     val scheduledMs = runtimeState.scheduledAlarmEpochMillis?.takeIf { it > nowMs }
     val dotColor = when (monitorStatus.phase) {
         MonitorPhase.PAUSED -> Color(0xFF64748B)
-        MonitorPhase.OUTSIDE_NIGHT_WINDOW -> Color(0xFF818CF8)
-        MonitorPhase.WATCHING_SCREEN_ON -> Color(0xFF34D399)
-        MonitorPhase.GRACE_PERIOD -> Color(0xFFFBBF24)
-        MonitorPhase.WAITING_SCREEN_OFF_CONFIRM -> Color(0xFF60A5FA)
-        MonitorPhase.ALARM_SCHEDULED -> Color(0xFFF59E0B)
+        MonitorPhase.OUTSIDE_NIGHT_WINDOW -> MaterialTheme.colorScheme.secondary
+        MonitorPhase.WATCHING_SCREEN_ON -> Color(0xFF10B981)
+        MonitorPhase.GRACE_PERIOD -> Color(0xFFF59E0B)
+        MonitorPhase.WAITING_SCREEN_OFF_CONFIRM -> Color(0xFF3B82F6)
+        MonitorPhase.ALARM_SCHEDULED -> MaterialTheme.colorScheme.primary
+    }
+
+    // Gentle pulse on the status dot when actively monitoring
+    val pulseTransition = rememberInfiniteTransition(label = "statusPulse")
+    val pulseAlpha by pulseTransition.animateFloat(
+        initialValue = 0.4f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulseAlpha"
+    )
+    val shouldPulse = monitorStatus.phase == MonitorPhase.WATCHING_SCREEN_ON ||
+        monitorStatus.phase == MonitorPhase.GRACE_PERIOD ||
+        monitorStatus.phase == MonitorPhase.WAITING_SCREEN_OFF_CONFIRM
+
+    val heroGradient = if (scheduledMs != null) {
+        Brush.verticalGradient(
+            colors = listOf(
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(
+                MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f),
+                MaterialTheme.colorScheme.surface
+            )
+        )
     }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (scheduledMs != null) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surface
-            }
-        ),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(
             width = 1.dp,
             color = if (scheduledMs != null) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
             } else {
-                MaterialTheme.colorScheme.outline
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)
             }
         )
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(heroGradient)
                 .padding(20.dp)
         ) {
             // Live "What DozeAlarm thinks right now" strip
             Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(9.dp)
-                            .clip(CircleShape)
-                            .background(dotColor)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = monitorStatus.headline,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            if (countdownLabel != null) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(dotColor.copy(alpha = if (shouldPulse) pulseAlpha else 1f))
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 Text(
-                                    text = countdownLabel,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
+                                    text = monitorStatus.headline,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
+                                if (countdownLabel != null) {
+                                    Text(
+                                        text = countdownLabel,
+                                        style = TextStyle(
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFeatureSettings = "tnum",
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    )
+                                }
+                            }
+                            Text(
+                                text = monitorStatus.detail,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (isCountdownActive) {
+                            TextButton(onClick = onResetTimer) {
+                                Text("Reset")
                             }
                         }
-                        Text(
-                            text = monitorStatus.detail,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
-                    if (isCountdownActive) {
-                        TextButton(onClick = onResetTimer) {
-                            Text("Reset")
+
+                    // Sleek 3dp countdown progress bar
+                    if (countdownProgress != null) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(countdownProgress)
+                                    .height(3.dp)
+                                    .background(dotColor)
+                            )
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(18.dp))
+
             if (scheduledMs != null) {
                 val alarmTime = SleepWindowCalculator.formatTime(
                     Instant.ofEpochMilli(scheduledMs).atZone(zone)
@@ -798,20 +921,24 @@ private fun StatusHeroCard(
                 Text(
                     text = "AUTO-ALARM SCHEDULED",
                     style = MaterialTheme.typography.labelMedium,
+                    letterSpacing = 1.2.sp,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = alarmTime,
-                    fontSize = 42.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    style = TextStyle(
+                        fontSize = 46.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum",
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 )
                 if (sleepTime != null) {
                     Text(
                         text = "Fell asleep around $sleepTime",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 Spacer(modifier = Modifier.height(14.dp))
@@ -836,20 +963,109 @@ private fun StatusHeroCard(
                 Text(
                     text = "IF YOU FELL ASLEEP NOW",
                     style = MaterialTheme.typography.labelMedium,
+                    letterSpacing = 1.2.sp,
                     color = MaterialTheme.colorScheme.secondary
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = previewText,
-                    fontSize = 38.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = TextStyle(
+                        fontSize = 42.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum",
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = summary,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NightWindowTimelineBar(
+    startMinute: Int,
+    endMinute: Int
+) {
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val windowColor = MaterialTheme.colorScheme.secondary
+    val nowDotColor = MaterialTheme.colorScheme.primary
+    val now = LocalTime.now()
+    val nowFraction = (now.hour * 60 + now.minute) / 1440f
+    val startFraction = (startMinute.coerceIn(0, 1440)) / 1440f
+    val endFraction = (endMinute.coerceIn(0, 1440)) / 1440f
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(14.dp)
+        ) {
+            val barHeight = 6.dp.toPx()
+            val barTop = (size.height - barHeight) / 2f
+            val radius = CornerRadius(barHeight / 2f, barHeight / 2f)
+
+            // Full 24h track
+            drawRoundRect(
+                color = trackColor,
+                topLeft = Offset(0f, barTop),
+                size = Size(size.width, barHeight),
+                cornerRadius = radius
+            )
+
+            // Highlighted night window (supports overnight wrap-around)
+            if (startFraction <= endFraction) {
+                val left = size.width * startFraction
+                val width = (size.width * (endFraction - startFraction)).coerceAtLeast(barHeight)
+                drawRoundRect(
+                    color = windowColor,
+                    topLeft = Offset(left, barTop),
+                    size = Size(width, barHeight),
+                    cornerRadius = radius
+                )
+            } else {
+                // Late night segment: start -> midnight
+                val left1 = size.width * startFraction
+                drawRoundRect(
+                    color = windowColor,
+                    topLeft = Offset(left1, barTop),
+                    size = Size((size.width - left1).coerceAtLeast(barHeight), barHeight),
+                    cornerRadius = radius
+                )
+                // Early morning segment: midnight -> end
+                if (endFraction > 0f) {
+                    drawRoundRect(
+                        color = windowColor,
+                        topLeft = Offset(0f, barTop),
+                        size = Size((size.width * endFraction).coerceAtLeast(barHeight), barHeight),
+                        cornerRadius = radius
+                    )
+                }
+            }
+
+            // Current time marker dot
+            val dotX = (size.width * nowFraction).coerceIn(5.dp.toPx(), size.width - 5.dp.toPx())
+            drawCircle(
+                color = nowDotColor,
+                radius = 5.dp.toPx(),
+                center = Offset(dotX, size.height / 2f)
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            listOf("12a", "6a", "12p", "6p", "12a").forEach { tick ->
+                Text(
+                    text = tick,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
                 )
             }
         }
@@ -909,25 +1125,36 @@ private fun PermissionCard(
 @Composable
 private fun SectionCard(
     title: String,
+    accentColor: Color,
     content: @Composable () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(18.dp)
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .height(16.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(accentColor)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
             Spacer(modifier = Modifier.height(14.dp))
             content()
         }
@@ -944,7 +1171,7 @@ private fun TimePill(
         modifier = modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
     ) {
         Text(
             text = label,

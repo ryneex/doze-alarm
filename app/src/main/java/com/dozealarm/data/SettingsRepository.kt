@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.dozealarm.domain.AlarmRuntimeState
 import com.dozealarm.domain.AlarmSettings
+import com.dozealarm.domain.AppThemeMode
 import com.dozealarm.domain.ScreenOnDetectionMode
 import com.dozealarm.domain.WakeMode
 import kotlinx.coroutines.flow.Flow
@@ -43,6 +44,7 @@ class SettingsRepository(private val context: Context) {
         val GENTLE_FADE_IN = booleanPreferencesKey("gentle_fade_in")
         val VIBRATE_ON_ALARM = booleanPreferencesKey("vibrate_on_alarm")
         val SNOOZE_MINUTES = intPreferencesKey("snooze_minutes")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
 
         val PENDING_SCREEN_OFF_MS = longPreferencesKey("pending_screen_off_ms")
         val DETECTED_SLEEP_MS = longPreferencesKey("detected_sleep_ms")
@@ -58,11 +60,15 @@ class SettingsRepository(private val context: Context) {
             runCatching { ScreenOnDetectionMode.valueOf(it) }.getOrNull()
         } ?: ScreenOnDetectionMode.TOUCH_ONLY
 
+        val themeMode = prefs[Keys.THEME_MODE]?.let {
+            runCatching { AppThemeMode.valueOf(it) }.getOrNull()
+        } ?: AppThemeMode.SYSTEM
+
         AlarmSettings(
             isMonitoringEnabled = prefs[Keys.MONITORING_ENABLED] ?: true,
             nightWindowStartMinute = prefs[Keys.NIGHT_START_MINUTE] ?: (23 * 60),
             nightWindowEndMinute = prefs[Keys.NIGHT_END_MINUTE] ?: (4 * 60),
-            inactivityMinutes = prefs[Keys.INACTIVITY_MINUTES] ?: 20,
+            inactivityMinutes = prefs[Keys.INACTIVITY_MINUTES] ?: 10,
             wakeMode = mode,
             fixedSleepMinutes = prefs[Keys.FIXED_SLEEP_MINUTES] ?: (7 * 60 + 30),
             sleepCycles = prefs[Keys.SLEEP_CYCLES] ?: 5,
@@ -78,7 +84,8 @@ class SettingsRepository(private val context: Context) {
             alarmSoundTitle = prefs[Keys.ALARM_SOUND_TITLE] ?: "System default",
             gentleFadeIn = prefs[Keys.GENTLE_FADE_IN] ?: true,
             vibrateOnAlarm = prefs[Keys.VIBRATE_ON_ALARM] ?: true,
-            snoozeMinutes = prefs[Keys.SNOOZE_MINUTES] ?: 10
+            snoozeMinutes = prefs[Keys.SNOOZE_MINUTES] ?: 10,
+            themeMode = themeMode
         )
     }
 
@@ -122,6 +129,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.GENTLE_FADE_IN] = updated.gentleFadeIn
             prefs[Keys.VIBRATE_ON_ALARM] = updated.vibrateOnAlarm
             prefs[Keys.SNOOZE_MINUTES] = updated.snoozeMinutes
+            prefs[Keys.THEME_MODE] = updated.themeMode.name
         }
     }
 
