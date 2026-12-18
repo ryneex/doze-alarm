@@ -9,6 +9,8 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import com.dozealarm.MainActivity
 import com.dozealarm.R
+import com.dozealarm.domain.MonitorPhase
+import com.dozealarm.domain.MonitorStatus
 import com.dozealarm.domain.SleepWindowCalculator
 import com.dozealarm.ui.AlarmRingActivity
 import java.time.Instant
@@ -16,7 +18,8 @@ import java.time.ZoneId
 
 object NotificationHelper {
 
-    const val CHANNEL_MONITOR = "doze_monitor"
+    private const val LEGACY_CHANNEL_MONITOR = "doze_monitor"
+    const val CHANNEL_MONITOR = "doze_monitor_v2"
     const val CHANNEL_SCHEDULED = "doze_scheduled"
     const val CHANNEL_RINGING = "doze_ringing"
     const val CHANNEL_GRACE = "doze_grace"
@@ -28,14 +31,18 @@ object NotificationHelper {
 
     fun createChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
+        // Remove legacy IMPORTANCE_MIN channel so the status stays visible in the notification shade
+        manager.deleteNotificationChannel(LEGACY_CHANNEL_MONITOR)
 
         val monitorChannel = NotificationChannel(
             CHANNEL_MONITOR,
-            "Night Sleep Monitor",
-            NotificationManager.IMPORTANCE_MIN
+            "Live Sleep Status",
+            NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Silent persistent indicator while DozeAlarm watches your night window."
+            description = "Silent live status in your notification shade showing what DozeAlarm currently thinks."
             setShowBadge(false)
+            setSound(null, null)
+            enableVibration(false)
         }
 
         val scheduledChannel = NotificationChannel(
@@ -72,7 +79,7 @@ object NotificationHelper {
         )
     }
 
-    fun buildMonitorNotification(context: Context, subtitle: String): Notification {
+    fun buildMonitorNotification(context: Context, status: MonitorStatus): Notification {
         val openIntent = PendingIntent.getActivity(
             context,
             0,
@@ -80,14 +87,50 @@ object NotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        return NotificationCompat.Builder(context, CHANNEL_MONITOR)
+        val builder = NotificationCompat.Builder(context, CHANNEL_MONITOR)
             .setSmallIcon(R.drawable.ic_moon)
-            .setContentTitle("DozeAlarm active")
-            .setContentText(subtitle)
+            .setContentTitle("DozeAlarm · ${status.headline}")
+            .setContentText(status.detail)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(status.detail))
             .setOngoing(true)
             .setSilent(true)
+            .setOnlyAlertOnce(true)
             .setContentIntent(openIntent)
-            .build()
+
+        when (status.phase) {
+            MonitorPhase.ALARM_SCHEDULED -> {
+                val cancelIntent = PendingIntent.getBroadcast(
+                    context,
+                    2,
+                    Intent(context, AlarmActionReceiver::class.java).apply {
+                        action = AlarmActionReceiver.ACTION_CANCEL_SCHEDULED
+                    },
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                builder.addAction(0, "Cancel Alarm", cancelIntent)
+            }
+
+            MonitorPhase.GRACE_PERIOD -> {
+                val awakeIntent = PendingIntent.getBroadcast(
+                    context,
+                    20,
+                    Intent(context, AlarmActionReceiver::class.java).apply {
+                        action = AlarmActionReceiver.ACTION_IM_AWAKE
+                    },
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                builder.addAction(0, "I'm Awake", awakeIntent)
+            }
+
+            else -> Unit
+        }
+
+        return builder.build()
+    }
+
+    fun updateMonitorNotification(context: Context, status: MonitorStatus) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.notify(NOTIF_ID_MONITOR, buildMonitorNotification(context, status))
     }
 
     fun showStillAwakeGraceNotification(context: Context) {

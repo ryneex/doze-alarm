@@ -16,6 +16,9 @@ import com.dozealarm.alarm.MediaPauser
 import com.dozealarm.alarm.NotificationHelper
 import com.dozealarm.data.SettingsRepository
 import com.dozealarm.domain.AlarmSettings
+import com.dozealarm.domain.MonitorPhase
+import com.dozealarm.domain.MonitorStatus
+import com.dozealarm.domain.MonitorStatusHolder
 import com.dozealarm.domain.ScreenOnDetectionMode
 import com.dozealarm.domain.SleepWindowCalculator
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +40,7 @@ import java.time.ZonedDateTime
  * 1. Screen-off sleep detection (via OS broadcasts + AlarmManager, zero polling).
  * 2. Screen-on video sleep detection (Touch Only or Touch + Orientation-Agnostic Motion)
  *    strictly while unlocked inside the night window when no alarm is scheduled yet.
+ * 3. Live status updates for both the in-app dashboard and the swipe-down notification shade.
  */
 class NightMonitorService : Service() {
 
@@ -51,6 +55,11 @@ class NightMonitorService : Service() {
     @Volatile
     private var lastActivityMs: Long = 0L
 
+    @Volatile
+    private var inGracePeriod: Boolean = false
+
+    private var lastNotificationUpdateMs: Long = 0L
+    private var lastPublishedPhase: MonitorPhase? = null
     private var screenOnWatchJob: Job? = null
 
     private val touchListener: (Long) -> Unit = { timestampMs ->
@@ -93,16 +102,25 @@ class NightMonitorService : Service() {
         serviceScope.launch {
             repository.settingsFlow.collectLatest { settings ->
                 currentSettings = settings
-                syncScreenOnWatcher()
+                syncScreenOnWatcher(forceNotificationRefresh = true)
+            }
+        }
+
+        serviceScope.launch {
+            repository.runtimeStateFlow.collectLatest {
+                syncScreenOnWatcher(forceNotificationRefresh = true)
             }
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val notification = NotificationHelper.buildMonitorNotification(
-            context = this,
-            subtitle = "Watching night window for accidental sleep"
+        val initialStatus = MonitorStatus(
+            phase = MonitorPhase.OUTSIDE_NIGHT_WINDOW,
+            headline = "Starting monitor",
+            detail = "Checking your night window..."
         )
+        MonitorStatusHolder.update(initialStatus)
+        val notification = NotificationHelper.buildMonitorNotification(this, initialStatus)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(
                 NotificationHelper.NOTIF_ID_MONITOR,
@@ -113,7 +131,7 @@ class NightMonitorService : Service() {
             startForeground(NotificationHelper.NOTIF_ID_MONITOR, notification)
         }
 
-        serviceScope.launch { syncScreenOnWatcher() }
+        serviceScope.launch { syncScreenOnWatcher(forceNotificationRefresh = true) }
         return START_STICKY
     }
 
@@ -121,12 +139,19 @@ class NightMonitorService : Service() {
         stopScreenOnWatcher()
         serviceScope.launch {
             val settings = repository.getSettings()
-            if (!settings.isMonitoringEnabled) return@launch
+            if (!settings.isMonitoringEnabled) {
+                publishStatus(buildPausedStatus(), forceNotification = true)
+                return@launch
+            }
 
             val state = repository.getRuntimeState()
             val nowMs = System.currentTimeMillis()
             // Never overwrite an alarm already scheduled for tonight
             if (state.scheduledAlarmEpochMillis != null && state.scheduledAlarmEpochMillis > nowMs) {
+                publishStatus(
+                    buildScheduledStatus(state.detectedSleepEpochMillis, state.scheduledAlarmEpochMillis),
+                    forceNotification = true
+                )
                 return@launch
             }
 
@@ -135,11 +160,15 @@ class NightMonitorService : Service() {
                 startMinute = settings.nightWindowStartMinute,
                 endMinute = settings.nightWindowEndMinute
             )
-            if (!withinWindow) return@launch
+            if (!withinWindow) {
+                publishStatus(buildOutsideWindowStatus(settings), forceNotification = true)
+                return@launch
+            }
 
             repository.setPendingScreenOff(nowMs)
             val confirmAtMs = nowMs + settings.inactivityMinutes * 60L * 1000L
             scheduler.scheduleInactivityCheck(confirmAtMs)
+            publishStatus(buildScreenOffPendingStatus(nowMs, confirmAtMs), forceNotification = true)
         }
     }
 
@@ -151,30 +180,30 @@ class NightMonitorService : Service() {
                 repository.setPendingScreenOff(null)
             }
             lastActivityMs = System.currentTimeMillis()
-            syncScreenOnWatcher()
+            syncScreenOnWatcher(forceNotificationRefresh = true)
         }
     }
 
     private fun onUserActivityDetected(timestampMs: Long) {
+        val wasInGrace = inGracePeriod
+        inGracePeriod = false
         lastActivityMs = timestampMs
         NotificationHelper.cancelStillAwakeGraceNotification(applicationContext)
         if (screenOnWatchJob?.isActive == true) {
             scheduleScreenOnInactivityTimer()
+            val triggerAt = timestampMs + currentSettings.screenOnInactivityMinutes * 60L * 1000L
+            publishStatus(
+                buildWatchingScreenOnStatus(currentSettings, timestampMs, triggerAt),
+                forceNotification = wasInGrace
+            )
         }
     }
 
-    private suspend fun syncScreenOnWatcher() {
+    private suspend fun syncScreenOnWatcher(forceNotificationRefresh: Boolean = false) {
         val settings = repository.getSettings()
-        if (!settings.isMonitoringEnabled || !settings.screenOnDetectionEnabled) {
+        if (!settings.isMonitoringEnabled) {
             stopScreenOnWatcher()
-            return
-        }
-
-        val powerManager = getSystemService(PowerManager::class.java)
-        val keyguardManager = getSystemService(KeyguardManager::class.java)
-        val isUnlockedAndOn = powerManager.isInteractive && !keyguardManager.isKeyguardLocked
-        if (!isUnlockedAndOn) {
-            stopScreenOnWatcher()
+            publishStatus(buildPausedStatus(), forceNotification = forceNotificationRefresh)
             return
         }
 
@@ -183,6 +212,10 @@ class NightMonitorService : Service() {
         // If an alarm is already scheduled for tonight, do not interrupt quick phone checks
         if (state.scheduledAlarmEpochMillis != null && state.scheduledAlarmEpochMillis > nowMs) {
             stopScreenOnWatcher()
+            publishStatus(
+                buildScheduledStatus(state.detectedSleepEpochMillis, state.scheduledAlarmEpochMillis),
+                forceNotification = forceNotificationRefresh
+            )
             return
         }
 
@@ -193,6 +226,36 @@ class NightMonitorService : Service() {
         )
         if (!withinWindow) {
             stopScreenOnWatcher()
+            publishStatus(buildOutsideWindowStatus(settings), forceNotification = forceNotificationRefresh)
+            return
+        }
+
+        val powerManager = getSystemService(PowerManager::class.java)
+        val keyguardManager = getSystemService(KeyguardManager::class.java)
+        val isUnlockedAndOn = powerManager.isInteractive && !keyguardManager.isKeyguardLocked
+        if (!isUnlockedAndOn) {
+            stopScreenOnWatcher()
+            val pendingOff = state.pendingScreenOffEpochMillis
+            if (pendingOff != null) {
+                val confirmAt = pendingOff + settings.inactivityMinutes * 60L * 1000L
+                publishStatus(
+                    buildScreenOffPendingStatus(pendingOff, confirmAt),
+                    forceNotification = forceNotificationRefresh
+                )
+            }
+            return
+        }
+
+        if (!settings.screenOnDetectionEnabled) {
+            stopScreenOnWatcher()
+            publishStatus(
+                MonitorStatus(
+                    phase = MonitorPhase.WATCHING_SCREEN_ON,
+                    headline = "Awake · Screen-off mode",
+                    detail = "Will confirm sleep ${settings.inactivityMinutes}m after your screen turns off"
+                ),
+                forceNotification = forceNotificationRefresh
+            )
             return
         }
 
@@ -209,6 +272,14 @@ class NightMonitorService : Service() {
         if (screenOnWatchJob?.isActive != true) {
             scheduleScreenOnInactivityTimer()
         }
+
+        if (!inGracePeriod) {
+            val triggerAt = lastActivityMs + settings.screenOnInactivityMinutes * 60L * 1000L
+            publishStatus(
+                buildWatchingScreenOnStatus(settings, lastActivityMs, triggerAt),
+                forceNotification = forceNotificationRefresh
+            )
+        }
     }
 
     private fun scheduleScreenOnInactivityTimer() {
@@ -221,9 +292,20 @@ class NightMonitorService : Service() {
             // Re-verify preconditions before showing grace prompt
             if (!shouldTriggerScreenOnSleep(settings)) return@launch
 
+            inGracePeriod = true
+            publishStatus(
+                MonitorStatus(
+                    phase = MonitorPhase.GRACE_PERIOD,
+                    headline = "Checking if asleep (30s)",
+                    detail = "No activity detected — pausing video & setting alarm in 30s unless you touch screen",
+                    lastActivityEpochMillis = lastActivityMs
+                ),
+                forceNotification = true
+            )
             NotificationHelper.showStillAwakeGraceNotification(applicationContext)
             delay(GRACE_PERIOD_MS)
 
+            inGracePeriod = false
             NotificationHelper.cancelStillAwakeGraceNotification(applicationContext)
             if (!shouldTriggerScreenOnSleep(settings)) return@launch
 
@@ -273,6 +355,10 @@ class NightMonitorService : Service() {
             detectedSleepMillis = sleepStartMs,
             alarmEpochMillis = wakeEpochMillis
         )
+        publishStatus(
+            buildScheduledStatus(sleepStartMs, wakeEpochMillis),
+            forceNotification = true
+        )
 
         if (settings.autoPauseMedia) {
             MediaPauser.pauseActiveMedia(applicationContext)
@@ -285,16 +371,94 @@ class NightMonitorService : Service() {
     }
 
     private fun stopScreenOnWatcher() {
+        inGracePeriod = false
         screenOnWatchJob?.cancel()
         screenOnWatchJob = null
         motionMonitor.stop()
         NotificationHelper.cancelStillAwakeGraceNotification(applicationContext)
     }
 
+    private fun publishStatus(status: MonitorStatus, forceNotification: Boolean) {
+        MonitorStatusHolder.update(status)
+        val now = System.currentTimeMillis()
+        val phaseChanged = status.phase != lastPublishedPhase
+        if (forceNotification || phaseChanged || now - lastNotificationUpdateMs >= 30_000L) {
+            lastPublishedPhase = status.phase
+            lastNotificationUpdateMs = now
+            NotificationHelper.updateMonitorNotification(applicationContext, status)
+        }
+    }
+
+    private fun buildPausedStatus() = MonitorStatus(
+        phase = MonitorPhase.PAUSED,
+        headline = "Paused",
+        detail = "Turn on monitoring to watch your night window"
+    )
+
+    private fun buildOutsideWindowStatus(settings: AlarmSettings): MonitorStatus {
+        val start = SleepWindowCalculator.formatMinutesOfDay(settings.nightWindowStartMinute)
+        val end = SleepWindowCalculator.formatMinutesOfDay(settings.nightWindowEndMinute)
+        return MonitorStatus(
+            phase = MonitorPhase.OUTSIDE_NIGHT_WINDOW,
+            headline = "Standby",
+            detail = "Outside night window (active $start – $end)"
+        )
+    }
+
+    private fun buildScreenOffPendingStatus(screenOffMs: Long, confirmAtMs: Long): MonitorStatus {
+        val zone = ZoneId.systemDefault()
+        val offText = SleepWindowCalculator.formatTime(Instant.ofEpochMilli(screenOffMs).atZone(zone))
+        val confirmText = SleepWindowCalculator.formatTime(Instant.ofEpochMilli(confirmAtMs).atZone(zone))
+        return MonitorStatus(
+            phase = MonitorPhase.WAITING_SCREEN_OFF_CONFIRM,
+            headline = "Confirming sleep",
+            detail = "Screen off since $offText · Setting alarm at $confirmText if untouched",
+            lastActivityEpochMillis = screenOffMs,
+            triggerAtEpochMillis = confirmAtMs
+        )
+    }
+
+    private fun buildWatchingScreenOnStatus(
+        settings: AlarmSettings,
+        lastActiveMs: Long,
+        triggerAtMs: Long
+    ): MonitorStatus {
+        val zone = ZoneId.systemDefault()
+        val activeText = SleepWindowCalculator.formatTime(Instant.ofEpochMilli(lastActiveMs).atZone(zone))
+        val triggerText = SleepWindowCalculator.formatTime(Instant.ofEpochMilli(triggerAtMs).atZone(zone))
+        val modeLabel = when (settings.screenOnDetectionMode) {
+            ScreenOnDetectionMode.TOUCH_ONLY -> "Touch Only"
+            ScreenOnDetectionMode.TOUCH_AND_MOTION -> "Touch + Motion"
+        }
+        return MonitorStatus(
+            phase = MonitorPhase.WATCHING_SCREEN_ON,
+            headline = "Awake · $modeLabel",
+            detail = "Last activity $activeText · Sleep check at $triggerText",
+            lastActivityEpochMillis = lastActiveMs,
+            triggerAtEpochMillis = triggerAtMs
+        )
+    }
+
+    private fun buildScheduledStatus(detectedSleepMs: Long?, alarmMs: Long): MonitorStatus {
+        val zone = ZoneId.systemDefault()
+        val alarmText = SleepWindowCalculator.formatTime(Instant.ofEpochMilli(alarmMs).atZone(zone))
+        val sleepDetail = detectedSleepMs?.let {
+            "Detected sleep around ${SleepWindowCalculator.formatTime(Instant.ofEpochMilli(it).atZone(zone))}"
+        } ?: "Auto-scheduled morning wake-up"
+        return MonitorStatus(
+            phase = MonitorPhase.ALARM_SCHEDULED,
+            headline = "Alarm set for $alarmText",
+            detail = sleepDetail,
+            lastActivityEpochMillis = detectedSleepMs,
+            triggerAtEpochMillis = alarmMs
+        )
+    }
+
     override fun onDestroy() {
         stopScreenOnWatcher()
         DozeAccessibilityService.removeTouchListener(touchListener)
         runCatching { unregisterReceiver(screenReceiver) }
+        MonitorStatusHolder.update(buildPausedStatus())
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -307,6 +471,12 @@ class NightMonitorService : Service() {
 
         fun notifyUserAwake() {
             activeInstance?.get()?.onUserActivityDetected(System.currentTimeMillis())
+        }
+
+        fun refreshStatus() {
+            activeInstance?.get()?.let { svc ->
+                svc.serviceScope.launch { svc.syncScreenOnWatcher(forceNotificationRefresh = true) }
+            }
         }
 
         fun start(context: Context) {

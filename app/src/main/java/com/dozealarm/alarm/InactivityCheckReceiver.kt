@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.PowerManager
 import com.dozealarm.data.SettingsRepository
 import com.dozealarm.domain.SleepWindowCalculator
+import com.dozealarm.service.NightMonitorService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -62,6 +63,7 @@ class InactivityCheckReceiver : BroadcastReceiver() {
                     detectedSleepMillis = screenOffMillis,
                     alarmEpochMillis = wakeEpochMillis
                 )
+                NightMonitorService.refreshStatus()
             } finally {
                 pendingResult.finish()
             }

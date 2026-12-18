@@ -1,8 +1,10 @@
 package com.dozealarm.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -12,7 +14,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -43,11 +48,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dozealarm.domain.AlarmRuntimeState
 import com.dozealarm.domain.AlarmSettings
+import com.dozealarm.domain.MonitorPhase
+import com.dozealarm.domain.MonitorStatus
 import com.dozealarm.domain.ScreenOnDetectionMode
 import com.dozealarm.domain.SleepWindowCalculator
 import com.dozealarm.domain.WakeMode
@@ -67,6 +76,7 @@ private enum class ActiveTimePicker {
 fun DozeAlarmScreen(
     settings: AlarmSettings,
     runtimeState: AlarmRuntimeState,
+    monitorStatus: MonitorStatus,
     needsNotificationPermission: Boolean,
     needsExactAlarmPermission: Boolean,
     isAccessibilityEnabled: Boolean,
@@ -133,6 +143,7 @@ fun DozeAlarmScreen(
             StatusHeroCard(
                 settings = settings,
                 runtimeState = runtimeState,
+                monitorStatus = monitorStatus,
                 onCancelScheduledAlarm = onCancelScheduledAlarm
             )
 
@@ -518,11 +529,20 @@ fun DozeAlarmScreen(
 private fun StatusHeroCard(
     settings: AlarmSettings,
     runtimeState: AlarmRuntimeState,
+    monitorStatus: MonitorStatus,
     onCancelScheduledAlarm: () -> Unit
 ) {
     val zone = ZoneId.systemDefault()
     val nowMs = System.currentTimeMillis()
     val scheduledMs = runtimeState.scheduledAlarmEpochMillis?.takeIf { it > nowMs }
+    val dotColor = when (monitorStatus.phase) {
+        MonitorPhase.PAUSED -> Color(0xFF64748B)
+        MonitorPhase.OUTSIDE_NIGHT_WINDOW -> Color(0xFF818CF8)
+        MonitorPhase.WATCHING_SCREEN_ON -> Color(0xFF34D399)
+        MonitorPhase.GRACE_PERIOD -> Color(0xFFFBBF24)
+        MonitorPhase.WAITING_SCREEN_OFF_CONFIRM -> Color(0xFF60A5FA)
+        MonitorPhase.ALARM_SCHEDULED -> Color(0xFFF59E0B)
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -548,6 +568,40 @@ private fun StatusHeroCard(
                 .fillMaxWidth()
                 .padding(20.dp)
         ) {
+            // Live "What DozeAlarm thinks right now" strip
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(9.dp)
+                            .clip(CircleShape)
+                            .background(dotColor)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = monitorStatus.headline,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = monitorStatus.detail,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
             if (scheduledMs != null) {
                 val alarmTime = SleepWindowCalculator.formatTime(
                     Instant.ofEpochMilli(scheduledMs).atZone(zone)

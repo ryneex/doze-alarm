@@ -27,6 +27,7 @@ class AlarmActionReceiver : BroadcastReceiver() {
                         scheduler.cancelInactivityCheck()
                         repo.clearAllRuntimeState()
                         NotificationHelper.cancelScheduledAlarmNotification(appContext)
+                        NightMonitorService.refreshStatus()
                     }
 
                     ACTION_IM_AWAKE -> {
