@@ -97,6 +97,30 @@ object NotificationHelper {
             .setOnlyAlertOnce(true)
             .setContentIntent(openIntent)
 
+        // Show Android's native zero-battery ticking countdown when a sleep check timer is active
+        val triggerAt = status.triggerAtEpochMillis
+        val isCountdownPhase = status.phase == MonitorPhase.WATCHING_SCREEN_ON ||
+            status.phase == MonitorPhase.WAITING_SCREEN_OFF_CONFIRM ||
+            status.phase == MonitorPhase.GRACE_PERIOD
+        if (isCountdownPhase && triggerAt != null && triggerAt > System.currentTimeMillis()) {
+            builder
+                .setShowWhen(true)
+                .setWhen(triggerAt)
+                .setUsesChronometer(true)
+                .setChronometerCountDown(true)
+        } else {
+            builder.setShowWhen(false)
+        }
+
+        val awakeIntent = PendingIntent.getBroadcast(
+            context,
+            20,
+            Intent(context, AlarmActionReceiver::class.java).apply {
+                action = AlarmActionReceiver.ACTION_IM_AWAKE
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         when (status.phase) {
             MonitorPhase.ALARM_SCHEDULED -> {
                 val cancelIntent = PendingIntent.getBroadcast(
@@ -111,15 +135,12 @@ object NotificationHelper {
             }
 
             MonitorPhase.GRACE_PERIOD -> {
-                val awakeIntent = PendingIntent.getBroadcast(
-                    context,
-                    20,
-                    Intent(context, AlarmActionReceiver::class.java).apply {
-                        action = AlarmActionReceiver.ACTION_IM_AWAKE
-                    },
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
                 builder.addAction(0, "I'm Awake", awakeIntent)
+            }
+
+            MonitorPhase.WATCHING_SCREEN_ON,
+            MonitorPhase.WAITING_SCREEN_OFF_CONFIRM -> {
+                builder.addAction(0, "Reset Timer", awakeIntent)
             }
 
             else -> Unit

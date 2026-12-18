@@ -184,7 +184,7 @@ class NightMonitorService : Service() {
         }
     }
 
-    private fun onUserActivityDetected(timestampMs: Long) {
+    private fun onUserActivityDetected(timestampMs: Long, forceNotification: Boolean = false) {
         val wasInGrace = inGracePeriod
         inGracePeriod = false
         lastActivityMs = timestampMs
@@ -194,8 +194,14 @@ class NightMonitorService : Service() {
             val triggerAt = timestampMs + currentSettings.screenOnInactivityMinutes * 60L * 1000L
             publishStatus(
                 buildWatchingScreenOnStatus(currentSettings, timestampMs, triggerAt),
-                forceNotification = wasInGrace
+                forceNotification = forceNotification || wasInGrace
             )
+        } else if (forceNotification) {
+            serviceScope.launch {
+                scheduler.cancelInactivityCheck()
+                repository.setPendingScreenOff(null)
+                syncScreenOnWatcher(forceNotificationRefresh = true)
+            }
         }
     }
 
@@ -298,7 +304,8 @@ class NightMonitorService : Service() {
                     phase = MonitorPhase.GRACE_PERIOD,
                     headline = "Checking if asleep (30s)",
                     detail = "No activity detected — pausing video & setting alarm in 30s unless you touch screen",
-                    lastActivityEpochMillis = lastActivityMs
+                    lastActivityEpochMillis = lastActivityMs,
+                    triggerAtEpochMillis = System.currentTimeMillis() + GRACE_PERIOD_MS
                 ),
                 forceNotification = true
             )
@@ -470,7 +477,10 @@ class NightMonitorService : Service() {
         private var activeInstance: WeakReference<NightMonitorService>? = null
 
         fun notifyUserAwake() {
-            activeInstance?.get()?.onUserActivityDetected(System.currentTimeMillis())
+            activeInstance?.get()?.onUserActivityDetected(
+                timestampMs = System.currentTimeMillis(),
+                forceNotification = true
+            )
         }
 
         fun refreshStatus() {
