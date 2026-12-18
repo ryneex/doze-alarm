@@ -71,8 +71,8 @@ class DozeAccessibilityService : AccessibilityService() {
             }
 
             val params = WindowManager.LayoutParams(
-                0,
-                0,
+                1,
+                1,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
