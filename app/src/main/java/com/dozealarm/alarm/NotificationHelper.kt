@@ -22,10 +22,12 @@ object NotificationHelper {
     private const val LEGACY_CHANNEL_MONITOR_V2 = "doze_monitor_v2"
     private const val LEGACY_CHANNEL_MONITOR_V3 = "doze_monitor_v3"
     private const val LEGACY_CHANNEL_SCHEDULED = "doze_scheduled"
+    private const val LEGACY_CHANNEL_GRACE = "doze_grace"
     const val CHANNEL_MONITOR = "doze_monitor_v4"
     const val CHANNEL_SCHEDULED = "doze_scheduled_v2"
     const val CHANNEL_RINGING = "doze_ringing"
-    const val CHANNEL_GRACE = "doze_grace"
+    const val CHANNEL_GRACE = "doze_grace_v2"
+    const val CHANNEL_AWAKE_PROMPT = "doze_awake_prompt"
 
     const val NOTIF_ID_MONITOR = 1001
     const val NOTIF_ID_SCHEDULED = 1002
@@ -40,6 +42,7 @@ object NotificationHelper {
         manager.deleteNotificationChannel(LEGACY_CHANNEL_MONITOR_V2)
         manager.deleteNotificationChannel(LEGACY_CHANNEL_MONITOR_V3)
         manager.deleteNotificationChannel(LEGACY_CHANNEL_SCHEDULED)
+        manager.deleteNotificationChannel(LEGACY_CHANNEL_GRACE)
 
         val monitorChannel = NotificationChannel(
             CHANNEL_MONITOR,
@@ -69,9 +72,22 @@ object NotificationHelper {
             "Still Awake Check",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Subtle 30-second heads-up before pausing video and locking the screen."
+            description = "Floating 30-second banner before pausing video and locking the screen."
             setSound(null, null)
-            enableVibration(false)
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 40)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+
+        val awakePromptChannel = NotificationChannel(
+            CHANNEL_AWAKE_PROMPT,
+            "Back Awake Prompt",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Floating banner after 3m of active phone use while an alarm is scheduled."
+            setSound(null, null)
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 40)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
 
@@ -87,7 +103,7 @@ object NotificationHelper {
         }
 
         manager.createNotificationChannels(
-            listOf(monitorChannel, scheduledChannel, graceChannel, ringingChannel)
+            listOf(monitorChannel, scheduledChannel, graceChannel, awakePromptChannel, ringingChannel)
         )
     }
 
@@ -182,7 +198,7 @@ object NotificationHelper {
             .setContentTitle("Still awake?")
             .setContentText("Pausing video & setting sleep alarm in 30s — touch screen to cancel")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setSilent(true)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .addAction(0, "I'm Awake", awakeIntent)
@@ -227,12 +243,12 @@ object NotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_GRACE)
+        val notification = NotificationCompat.Builder(context, CHANNEL_AWAKE_PROMPT)
             .setSmallIcon(R.drawable.ic_moon)
             .setContentTitle("Back awake?")
             .setContentText("You've been using your phone for 3m · Alarm set for $alarmText")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setSilent(true)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .addAction(0, "Reset", resetIntent)
