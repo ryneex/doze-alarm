@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,10 +24,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -63,15 +63,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dozealarm.domain.AlarmRuntimeState
 import com.dozealarm.domain.AlarmSettings
 import com.dozealarm.domain.AppThemeMode
 import com.dozealarm.domain.MonitorPhase
-import com.dozealarm.domain.MonitorStatus
+import com.dozealarm.domain.MonitorStatusHolder
 import com.dozealarm.domain.ScreenOnDetectionMode
 import com.dozealarm.domain.SleepWindowCalculator
 import com.dozealarm.domain.WakeMode
@@ -93,7 +95,6 @@ private enum class ActiveTimePicker {
 fun DozeAlarmScreen(
     settings: AlarmSettings,
     runtimeState: AlarmRuntimeState,
-    monitorStatus: MonitorStatus,
     needsNotificationPermission: Boolean,
     needsExactAlarmPermission: Boolean,
     isAccessibilityEnabled: Boolean,
@@ -121,14 +122,16 @@ fun DozeAlarmScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
-        Column(
+        val needsAccessibilityPermission = settings.screenOnDetectionEnabled && !isAccessibilityEnabled
+
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 18.dp),
+                .padding(innerPadding),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            item(key = "header") {
             // Header with quick theme toggle & master switch
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -190,30 +193,34 @@ fun DozeAlarmScreen(
                     )
                 }
             }
+            }
 
             // Permission prompts if needed (including Accessibility for screen-on touch detection)
-            val needsAccessibilityPermission = settings.screenOnDetectionEnabled && !isAccessibilityEnabled
             if (needsNotificationPermission || needsExactAlarmPermission || needsAccessibilityPermission) {
-                PermissionCard(
-                    needsNotificationPermission = needsNotificationPermission,
-                    needsExactAlarmPermission = needsExactAlarmPermission,
-                    needsAccessibilityPermission = needsAccessibilityPermission,
-                    onRequestNotificationPermission = onRequestNotificationPermission,
-                    onRequestExactAlarmPermission = onRequestExactAlarmPermission,
-                    onOpenAccessibilitySettings = onOpenAccessibilitySettings
-                )
+                item(key = "permissions") {
+                    PermissionCard(
+                        needsNotificationPermission = needsNotificationPermission,
+                        needsExactAlarmPermission = needsExactAlarmPermission,
+                        needsAccessibilityPermission = needsAccessibilityPermission,
+                        onRequestNotificationPermission = onRequestNotificationPermission,
+                        onRequestExactAlarmPermission = onRequestExactAlarmPermission,
+                        onOpenAccessibilitySettings = onOpenAccessibilitySettings
+                    )
+                }
             }
 
             // Atmospheric hero status / scheduled alarm card
-            StatusHeroCard(
-                settings = settings,
-                runtimeState = runtimeState,
-                monitorStatus = monitorStatus,
-                onResetTimer = onResetTimer,
-                onCancelScheduledAlarm = onCancelScheduledAlarm
-            )
+            item(key = "hero") {
+                StatusHeroCard(
+                    settings = settings,
+                    runtimeState = runtimeState,
+                    onResetTimer = onResetTimer,
+                    onCancelScheduledAlarm = onCancelScheduledAlarm
+                )
+            }
 
             // Wake-up calculation settings
+            item(key = "wakeup") {
             SectionCard(
                 title = "Wake-Up Calculation",
                 accentColor = MaterialTheme.colorScheme.primary
@@ -347,8 +354,10 @@ fun DozeAlarmScreen(
                     )
                 }
             }
+            }
 
             // Night window & screen-off detection settings
+            item(key = "night_window") {
             SectionCard(
                 title = "Night Window & Screen-Off",
                 accentColor = MaterialTheme.colorScheme.secondary
@@ -395,8 +404,10 @@ fun DozeAlarmScreen(
                     }
                 }
             }
+            }
 
             // Screen-on video sleep detection (e.g. Melolo / YouTube auto-play)
+            item(key = "screen_on") {
             SectionCard(
                 title = "Watching Videos (Screen-On)",
                 accentColor = Color(0xFF10B981)
@@ -548,8 +559,10 @@ fun DozeAlarmScreen(
                     }
                 }
             }
+            }
 
             // Alarm Sound, Snooze & Test card
+            item(key = "sound_snooze") {
             SectionCard(
                 title = "Alarm Sound & Snooze",
                 accentColor = Color(0xFFF97316)
@@ -662,8 +675,10 @@ fun DozeAlarmScreen(
                     )
                 }
             }
+            }
 
             // Compact Background Reliability footer strip
+            item(key = "reliability") {
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surface,
@@ -696,8 +711,11 @@ fun DozeAlarmScreen(
                     }
                 }
             }
+            }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            item(key = "spacer") {
+                Spacer(modifier = Modifier.height(12.dp))
+            }
         }
     }
 
@@ -738,69 +756,11 @@ fun DozeAlarmScreen(
 private fun StatusHeroCard(
     settings: AlarmSettings,
     runtimeState: AlarmRuntimeState,
-    monitorStatus: MonitorStatus,
     onResetTimer: () -> Unit,
     onCancelScheduledAlarm: () -> Unit
 ) {
     val zone = ZoneId.systemDefault()
-    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    val isCountdownActive = (monitorStatus.phase == MonitorPhase.WATCHING_SCREEN_ON ||
-        monitorStatus.phase == MonitorPhase.WAITING_SCREEN_OFF_CONFIRM ||
-        monitorStatus.phase == MonitorPhase.GRACE_PERIOD) &&
-        monitorStatus.triggerAtEpochMillis != null
-
-    LaunchedEffect(isCountdownActive, monitorStatus.triggerAtEpochMillis) {
-        nowMs = System.currentTimeMillis()
-        while (isCountdownActive) {
-            delay(1_000L)
-            nowMs = System.currentTimeMillis()
-        }
-    }
-
-    val remainingMs = monitorStatus.triggerAtEpochMillis?.let { (it - nowMs).coerceAtLeast(0L) }
-    val totalWindowMs = when (monitorStatus.phase) {
-        MonitorPhase.GRACE_PERIOD -> 30_000L
-        MonitorPhase.WAITING_SCREEN_OFF_CONFIRM -> settings.inactivityMinutes * 60_000L
-        MonitorPhase.WATCHING_SCREEN_ON -> settings.screenOnInactivityMinutes * 60_000L
-        else -> null
-    }
-    val countdownProgress = if (isCountdownActive && remainingMs != null && totalWindowMs != null && totalWindowMs > 0L) {
-        (remainingMs.toFloat() / totalWindowMs.toFloat()).coerceIn(0f, 1f)
-    } else {
-        null
-    }
-
-    val countdownLabel = if (isCountdownActive && remainingMs != null) {
-        val totalSec = remainingMs / 1_000L
-        String.format("%02d:%02d", totalSec / 60, totalSec % 60)
-    } else {
-        null
-    }
-
-    val scheduledMs = runtimeState.scheduledAlarmEpochMillis?.takeIf { it > nowMs }
-    val dotColor = when (monitorStatus.phase) {
-        MonitorPhase.PAUSED -> Color(0xFF64748B)
-        MonitorPhase.OUTSIDE_NIGHT_WINDOW -> MaterialTheme.colorScheme.secondary
-        MonitorPhase.WATCHING_SCREEN_ON -> Color(0xFF10B981)
-        MonitorPhase.GRACE_PERIOD -> Color(0xFFF59E0B)
-        MonitorPhase.WAITING_SCREEN_OFF_CONFIRM -> Color(0xFF3B82F6)
-        MonitorPhase.ALARM_SCHEDULED -> MaterialTheme.colorScheme.primary
-    }
-
-    // Gentle pulse on the status dot when actively monitoring
-    val pulseTransition = rememberInfiniteTransition(label = "statusPulse")
-    val pulseAlpha by pulseTransition.animateFloat(
-        initialValue = 0.4f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulseAlpha"
-    )
-    val shouldPulse = monitorStatus.phase == MonitorPhase.WATCHING_SCREEN_ON ||
-        monitorStatus.phase == MonitorPhase.GRACE_PERIOD ||
-        monitorStatus.phase == MonitorPhase.WAITING_SCREEN_OFF_CONFIRM
+    val scheduledMs = runtimeState.scheduledAlarmEpochMillis?.takeIf { it > System.currentTimeMillis() }
 
     val heroGradient = if (scheduledMs != null) {
         Brush.verticalGradient(
@@ -837,79 +797,12 @@ private fun StatusHeroCard(
                 .background(heroGradient)
                 .padding(20.dp)
         ) {
-            // Live "What DozeAlarm thinks right now" strip
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(9.dp)
-                                .clip(CircleShape)
-                                .background(dotColor.copy(alpha = if (shouldPulse) pulseAlpha else 1f))
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = monitorStatus.headline,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                if (countdownLabel != null) {
-                                    Text(
-                                        text = countdownLabel,
-                                        style = TextStyle(
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            fontFeatureSettings = "tnum",
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    )
-                                }
-                            }
-                            Text(
-                                text = monitorStatus.detail,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (isCountdownActive) {
-                            TextButton(onClick = onResetTimer) {
-                                Text("Reset")
-                            }
-                        }
-                    }
-
-                    // Sleek 3dp countdown progress bar
-                    if (countdownProgress != null) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(3.dp)
-                                .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(countdownProgress)
-                                    .height(3.dp)
-                                    .background(dotColor)
-                            )
-                        }
-                    }
-                }
-            }
+            // Isolated composable so live countdown/touch updates NEVER recompose the rest of the screen
+            LiveStatusStrip(
+                inactivityMinutes = settings.inactivityMinutes,
+                screenOnInactivityMinutes = settings.screenOnInactivityMinutes,
+                onResetTimer = onResetTimer
+            )
 
             Spacer(modifier = Modifier.height(18.dp))
 
@@ -988,6 +881,157 @@ private fun StatusHeroCard(
             }
         }
     }
+}
+
+@Composable
+private fun LiveStatusStrip(
+    inactivityMinutes: Int,
+    screenOnInactivityMinutes: Int,
+    onResetTimer: () -> Unit
+) {
+    val monitorStatus by MonitorStatusHolder.status.collectAsStateWithLifecycle()
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val isCountdownActive = (monitorStatus.phase == MonitorPhase.WATCHING_SCREEN_ON ||
+        monitorStatus.phase == MonitorPhase.WAITING_SCREEN_OFF_CONFIRM ||
+        monitorStatus.phase == MonitorPhase.GRACE_PERIOD) &&
+        monitorStatus.triggerAtEpochMillis != null
+
+    LaunchedEffect(isCountdownActive, monitorStatus.triggerAtEpochMillis) {
+        nowMs = System.currentTimeMillis()
+        while (isCountdownActive) {
+            delay(1_000L)
+            nowMs = System.currentTimeMillis()
+        }
+    }
+
+    val remainingMs = monitorStatus.triggerAtEpochMillis?.let { (it - nowMs).coerceAtLeast(0L) }
+    val totalWindowMs = when (monitorStatus.phase) {
+        MonitorPhase.GRACE_PERIOD -> 30_000L
+        MonitorPhase.WAITING_SCREEN_OFF_CONFIRM -> inactivityMinutes * 60_000L
+        MonitorPhase.WATCHING_SCREEN_ON -> screenOnInactivityMinutes * 60_000L
+        else -> null
+    }
+    val countdownProgress = if (isCountdownActive && remainingMs != null && totalWindowMs != null && totalWindowMs > 0L) {
+        (remainingMs.toFloat() / totalWindowMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        null
+    }
+    val countdownLabel = if (isCountdownActive && remainingMs != null) {
+        val totalSec = remainingMs / 1_000L
+        String.format("%02d:%02d", totalSec / 60, totalSec % 60)
+    } else {
+        null
+    }
+
+    val dotColor = when (monitorStatus.phase) {
+        MonitorPhase.PAUSED -> Color(0xFF64748B)
+        MonitorPhase.OUTSIDE_NIGHT_WINDOW -> MaterialTheme.colorScheme.secondary
+        MonitorPhase.WATCHING_SCREEN_ON -> Color(0xFF10B981)
+        MonitorPhase.GRACE_PERIOD -> Color(0xFFF59E0B)
+        MonitorPhase.WAITING_SCREEN_OFF_CONFIRM -> Color(0xFF3B82F6)
+        MonitorPhase.ALARM_SCHEDULED -> MaterialTheme.colorScheme.primary
+    }
+    val shouldPulse = monitorStatus.phase == MonitorPhase.WATCHING_SCREEN_ON ||
+        monitorStatus.phase == MonitorPhase.GRACE_PERIOD ||
+        monitorStatus.phase == MonitorPhase.WAITING_SCREEN_OFF_CONFIRM
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PulsingStatusDot(color = dotColor, pulse = shouldPulse)
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = monitorStatus.headline,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (countdownLabel != null) {
+                            Text(
+                                text = countdownLabel,
+                                style = TextStyle(
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum",
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            )
+                        }
+                    }
+                    Text(
+                        text = monitorStatus.detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (isCountdownActive) {
+                    TextButton(onClick = onResetTimer) {
+                        Text("Reset")
+                    }
+                }
+            }
+
+            if (countdownProgress != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(countdownProgress)
+                            .height(3.dp)
+                            .background(dotColor)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PulsingStatusDot(color: Color, pulse: Boolean) {
+    if (!pulse) {
+        Box(
+            modifier = Modifier
+                .size(9.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        return
+    }
+    val pulseTransition = rememberInfiniteTransition(label = "statusPulse")
+    val pulseAlpha by pulseTransition.animateFloat(
+        initialValue = 0.4f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulseAlpha"
+    )
+    // graphicsLayer animates on the GPU render thread with zero recomposition
+    Box(
+        modifier = Modifier
+            .size(9.dp)
+            .graphicsLayer { alpha = pulseAlpha }
+            .clip(CircleShape)
+            .background(color)
+    )
 }
 
 @Composable

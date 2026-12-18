@@ -59,6 +59,7 @@ class NightMonitorService : Service() {
     private var inGracePeriod: Boolean = false
 
     private var lastNotificationUpdateMs: Long = 0L
+    private var lastUiStatusUpdateMs: Long = 0L
     private var lastPublishedPhase: MonitorPhase? = null
     private var screenOnWatchJob: Job? = null
     private var awakePromptJob: Job? = null
@@ -465,9 +466,12 @@ class NightMonitorService : Service() {
     }
 
     private fun publishStatus(status: MonitorStatus, forceNotification: Boolean) {
-        MonitorStatusHolder.update(status)
         val now = System.currentTimeMillis()
         val phaseChanged = status.phase != lastPublishedPhase
+        if (forceNotification || phaseChanged || now - lastUiStatusUpdateMs >= 1_000L) {
+            lastUiStatusUpdateMs = now
+            MonitorStatusHolder.update(status)
+        }
         if (forceNotification || phaseChanged || now - lastNotificationUpdateMs >= 2_000L) {
             lastPublishedPhase = status.phase
             lastNotificationUpdateMs = now

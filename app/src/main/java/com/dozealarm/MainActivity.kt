@@ -22,7 +22,6 @@ import com.dozealarm.alarm.NotificationHelper
 import com.dozealarm.data.SettingsRepository
 import com.dozealarm.domain.AlarmRuntimeState
 import com.dozealarm.domain.AlarmSettings
-import com.dozealarm.domain.MonitorStatusHolder
 import com.dozealarm.service.DozeAccessibilityService
 import com.dozealarm.service.NightMonitorService
 import com.dozealarm.ui.DozeAlarmScreen
@@ -96,13 +95,11 @@ class MainActivity : ComponentActivity() {
             val runtimeState by repository.runtimeStateFlow.collectAsStateWithLifecycle(
                 initialValue = AlarmRuntimeState()
             )
-            val monitorStatus by MonitorStatusHolder.status.collectAsStateWithLifecycle()
 
             DozeAlarmTheme(themeMode = settings.themeMode) {
                 DozeAlarmScreen(
                     settings = settings,
                     runtimeState = runtimeState,
-                    monitorStatus = monitorStatus,
                     needsNotificationPermission = needsNotificationPermission,
                     needsExactAlarmPermission = needsExactAlarmPermission,
                     isAccessibilityEnabled = isAccessibilityEnabled,
