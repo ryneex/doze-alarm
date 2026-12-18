@@ -28,6 +28,7 @@ object NotificationHelper {
     const val NOTIF_ID_SCHEDULED = 1002
     const val NOTIF_ID_RINGING = 1003
     const val NOTIF_ID_GRACE = 1004
+    const val NOTIF_ID_AWAKE_PROMPT = 1005
 
     fun createChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -181,6 +182,57 @@ object NotificationHelper {
     fun cancelStillAwakeGraceNotification(context: Context) {
         context.getSystemService(NotificationManager::class.java)
             .cancel(NOTIF_ID_GRACE)
+    }
+
+    fun showBackAwakePromptNotification(context: Context, alarmEpochMillis: Long) {
+        val alarmText = SleepWindowCalculator.formatTime(
+            Instant.ofEpochMilli(alarmEpochMillis).atZone(ZoneId.systemDefault())
+        )
+
+        val resetIntent = PendingIntent.getBroadcast(
+            context,
+            30,
+            Intent(context, AlarmActionReceiver::class.java).apply {
+                action = AlarmActionReceiver.ACTION_AWAKE_PROMPT_RESET
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val extendIntent = PendingIntent.getBroadcast(
+            context,
+            31,
+            Intent(context, AlarmActionReceiver::class.java).apply {
+                action = AlarmActionReceiver.ACTION_AWAKE_PROMPT_EXTEND
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val keepIntent = PendingIntent.getBroadcast(
+            context,
+            32,
+            Intent(context, AlarmActionReceiver::class.java).apply {
+                action = AlarmActionReceiver.ACTION_AWAKE_PROMPT_KEEP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_GRACE)
+            .setSmallIcon(R.drawable.ic_moon)
+            .setContentTitle("Back awake?")
+            .setContentText("You've been using your phone for 3m · Alarm set for $alarmText")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setSilent(true)
+            .setAutoCancel(true)
+            .addAction(0, "Reset", resetIntent)
+            .addAction(0, "Extend +30m", extendIntent)
+            .addAction(0, "Keep", keepIntent)
+            .build()
+
+        context.getSystemService(NotificationManager::class.java)
+            .notify(NOTIF_ID_AWAKE_PROMPT, notification)
+    }
+
+    fun cancelBackAwakePromptNotification(context: Context) {
+        context.getSystemService(NotificationManager::class.java)
+            .cancel(NOTIF_ID_AWAKE_PROMPT)
     }
 
     fun showScheduledAlarmNotification(

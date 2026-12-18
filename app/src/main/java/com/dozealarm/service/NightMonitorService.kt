@@ -61,6 +61,8 @@ class NightMonitorService : Service() {
     private var lastNotificationUpdateMs: Long = 0L
     private var lastPublishedPhase: MonitorPhase? = null
     private var screenOnWatchJob: Job? = null
+    private var awakePromptJob: Job? = null
+    private var promptedForCurrentUnlockSession: Boolean = false
 
     private val touchListener: (Long) -> Unit = { timestampMs ->
         onUserActivityDetected(timestampMs)
@@ -137,6 +139,7 @@ class NightMonitorService : Service() {
 
     private fun handleScreenOff() {
         stopScreenOnWatcher()
+        cancelAwakePromptTimer(resetSessionFlag = true)
         serviceScope.launch {
             val settings = repository.getSettings()
             if (!settings.isMonitoringEnabled) {
@@ -215,15 +218,25 @@ class NightMonitorService : Service() {
 
         val state = repository.getRuntimeState()
         val nowMs = System.currentTimeMillis()
-        // If an alarm is already scheduled for tonight, do not interrupt quick phone checks
+        // If an alarm is already scheduled for tonight, do not interrupt quick phone checks.
+        // Only if the user stays unlocked & active for 3+ minutes, offer Reset / Extend +30m / Keep.
         if (state.scheduledAlarmEpochMillis != null && state.scheduledAlarmEpochMillis > nowMs) {
             stopScreenOnWatcher()
             publishStatus(
                 buildScheduledStatus(state.detectedSleepEpochMillis, state.scheduledAlarmEpochMillis),
                 forceNotification = forceNotificationRefresh
             )
+            val powerManager = getSystemService(PowerManager::class.java)
+            val keyguardManager = getSystemService(KeyguardManager::class.java)
+            if (powerManager.isInteractive && !keyguardManager.isKeyguardLocked) {
+                startAwakePromptTimerIfNeeded(state.scheduledAlarmEpochMillis)
+            } else {
+                cancelAwakePromptTimer(resetSessionFlag = false)
+            }
             return
         }
+
+        cancelAwakePromptTimer(resetSessionFlag = true)
 
         val withinWindow = SleepWindowCalculator.isWithinNightWindow(
             time = LocalTime.now(),
@@ -377,6 +390,35 @@ class NightMonitorService : Service() {
         stopScreenOnWatcher()
     }
 
+    private fun startAwakePromptTimerIfNeeded(scheduledAlarmMs: Long) {
+        if (promptedForCurrentUnlockSession || awakePromptJob?.isActive == true) return
+        awakePromptJob = serviceScope.launch {
+            delay(ACTIVE_AWAKE_PROMPT_DELAY_MS)
+            val powerManager = getSystemService(PowerManager::class.java)
+            val keyguardManager = getSystemService(KeyguardManager::class.java)
+            if (!powerManager.isInteractive || keyguardManager.isKeyguardLocked) return@launch
+
+            val state = repository.getRuntimeState()
+            val activeAlarm = state.scheduledAlarmEpochMillis ?: return@launch
+            if (activeAlarm <= System.currentTimeMillis()) return@launch
+
+            promptedForCurrentUnlockSession = true
+            NotificationHelper.showBackAwakePromptNotification(
+                context = applicationContext,
+                alarmEpochMillis = activeAlarm
+            )
+        }
+    }
+
+    private fun cancelAwakePromptTimer(resetSessionFlag: Boolean) {
+        awakePromptJob?.cancel()
+        awakePromptJob = null
+        if (resetSessionFlag) {
+            promptedForCurrentUnlockSession = false
+        }
+        NotificationHelper.cancelBackAwakePromptNotification(applicationContext)
+    }
+
     private fun stopScreenOnWatcher() {
         inGracePeriod = false
         screenOnWatchJob?.cancel()
@@ -463,6 +505,7 @@ class NightMonitorService : Service() {
 
     override fun onDestroy() {
         stopScreenOnWatcher()
+        cancelAwakePromptTimer(resetSessionFlag = true)
         DozeAccessibilityService.removeTouchListener(touchListener)
         runCatching { unregisterReceiver(screenReceiver) }
         MonitorStatusHolder.update(buildPausedStatus())
@@ -474,6 +517,7 @@ class NightMonitorService : Service() {
 
     companion object {
         private const val GRACE_PERIOD_MS = 30_000L
+        private const val ACTIVE_AWAKE_PROMPT_DELAY_MS = 3L * 60L * 1000L
         private var activeInstance: WeakReference<NightMonitorService>? = null
 
         fun notifyUserAwake() {
