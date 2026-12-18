@@ -6,7 +6,6 @@ import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -41,7 +40,7 @@ class DozeAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
-        dispatchTouch("window")
+        dispatchTouch()
     }
 
     override fun onInterrupt() = Unit
@@ -64,7 +63,7 @@ class DozeAccessibilityService : AccessibilityService() {
                     if (event.action == MotionEvent.ACTION_OUTSIDE ||
                         event.action == MotionEvent.ACTION_DOWN
                     ) {
-                        dispatchTouch("overlay")
+                        dispatchTouch()
                     }
                     false
                 }
@@ -100,15 +99,13 @@ class DozeAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun dispatchTouch(source: String) {
+    private fun dispatchTouch() {
         val now = System.currentTimeMillis()
         lastTouchEpochMillis.set(now)
-        Log.d(TAG, "Touch detected via $source -> timer reset")
         touchListeners.forEach { it(now) }
     }
 
     companion object {
-        private const val TAG = "DozeTouch"
         private val instanceRef = AtomicReference<DozeAccessibilityService?>(null)
         private val lastTouchEpochMillis = AtomicLong(0L)
         private val overlayRequested = AtomicBoolean(false)

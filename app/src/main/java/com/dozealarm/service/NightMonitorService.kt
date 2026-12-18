@@ -159,6 +159,12 @@ class NightMonitorService : Service() {
                 return@launch
             }
 
+            // If a screen-off countdown is already running (e.g. user only lit up the lock screen
+            // to check the time without unlocking), keep the original timer untouched!
+            if (state.pendingScreenOffEpochMillis != null) {
+                return@launch
+            }
+
             val withinWindow = SleepWindowCalculator.isWithinNightWindow(
                 time = LocalTime.now(),
                 startMinute = settings.nightWindowStartMinute,
