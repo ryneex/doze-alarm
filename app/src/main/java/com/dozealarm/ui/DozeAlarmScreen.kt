@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dozealarm.domain.AlarmRuntimeState
 import com.dozealarm.domain.AlarmSettings
+import com.dozealarm.domain.ScreenOnDetectionMode
 import com.dozealarm.domain.SleepWindowCalculator
 import com.dozealarm.domain.WakeMode
 import java.time.Instant
@@ -68,8 +69,10 @@ fun DozeAlarmScreen(
     runtimeState: AlarmRuntimeState,
     needsNotificationPermission: Boolean,
     needsExactAlarmPermission: Boolean,
+    isAccessibilityEnabled: Boolean,
     onRequestNotificationPermission: () -> Unit,
     onRequestExactAlarmPermission: () -> Unit,
+    onOpenAccessibilitySettings: () -> Unit,
     onToggleMonitoring: (Boolean) -> Unit,
     onUpdateSettings: ((AlarmSettings) -> AlarmSettings) -> Unit,
     onCancelScheduledAlarm: () -> Unit
@@ -319,6 +322,156 @@ fun DozeAlarmScreen(
                                 onUpdateSettings { it.copy(inactivityMinutes = mins) }
                             },
                             label = { Text("${mins}m") }
+                        )
+                    }
+                }
+            }
+
+            // Screen-on video sleep detection (e.g. Melolo / YouTube auto-play)
+            SectionCard(title = "Watching Videos (Screen-On)") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Detect sleep while video plays",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Text(
+                            text = "Handles apps that keep the screen awake",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = settings.screenOnDetectionEnabled,
+                        onCheckedChange = { enabled ->
+                            onUpdateSettings { it.copy(screenOnDetectionEnabled = enabled) }
+                        }
+                    )
+                }
+
+                if (settings.screenOnDetectionEnabled) {
+                    if (!isAccessibilityEnabled) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "Enable DozeAlarm Accessibility Service for touch detection & auto-lock (never reads screen content).",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                                Button(
+                                    onClick = onOpenAccessibilitySettings,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.secondary
+                                    )
+                                ) {
+                                    Text("Enable Touch & Auto-Lock")
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        SegmentedButton(
+                            selected = settings.screenOnDetectionMode == ScreenOnDetectionMode.TOUCH_ONLY,
+                            onClick = {
+                                onUpdateSettings {
+                                    it.copy(screenOnDetectionMode = ScreenOnDetectionMode.TOUCH_ONLY)
+                                }
+                            },
+                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
+                        ) {
+                            Text("Touch Only")
+                        }
+                        SegmentedButton(
+                            selected = settings.screenOnDetectionMode == ScreenOnDetectionMode.TOUCH_AND_MOTION,
+                            onClick = {
+                                onUpdateSettings {
+                                    it.copy(screenOnDetectionMode = ScreenOnDetectionMode.TOUCH_AND_MOTION)
+                                }
+                            },
+                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
+                        ) {
+                            Text("Touch + Motion")
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = if (settings.screenOnDetectionMode == ScreenOnDetectionMode.TOUCH_ONLY) {
+                            "Resets whenever you tap, hold (2x), or scroll."
+                        } else {
+                            "Combines touches with phone movement at any angle (ignores breathing)."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(
+                        text = "Trigger after no activity for",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(10, 15, 20, 30, 45).forEach { mins ->
+                            FilterChip(
+                                selected = settings.screenOnInactivityMinutes == mins,
+                                onClick = {
+                                    onUpdateSettings { it.copy(screenOnInactivityMinutes = mins) }
+                                },
+                                label = { Text("${mins}m") }
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Auto-pause video",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Switch(
+                            checked = settings.autoPauseMedia,
+                            onCheckedChange = { enabled ->
+                                onUpdateSettings { it.copy(autoPauseMedia = enabled) }
+                            }
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Auto-lock screen",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Switch(
+                            checked = settings.autoLockScreen,
+                            onCheckedChange = { enabled ->
+                                onUpdateSettings { it.copy(autoLockScreen = enabled) }
+                            }
                         )
                     }
                 }

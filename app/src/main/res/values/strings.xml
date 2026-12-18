@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">DozeAlarm</string>
+    <string name="accessibility_service_description">Detects when you stop touching the screen while watching videos at night (cannot read screen content) and optionally locks the screen once sleep is detected.</string>
 </resources>

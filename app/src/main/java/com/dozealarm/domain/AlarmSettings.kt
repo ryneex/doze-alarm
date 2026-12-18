@@ -5,6 +5,13 @@ enum class WakeMode {
     SLEEP_CYCLES
 }
 
+enum class ScreenOnDetectionMode {
+    /** Resets timer only on physical screen touches/holds/scrolls (great for Melolo 2x/rewind). */
+    TOUCH_ONLY,
+    /** Combines no-touch with orientation-agnostic low motion (ignores gentle breathing). */
+    TOUCH_AND_MOTION
+}
+
 data class AlarmSettings(
     val isMonitoringEnabled: Boolean = true,
     /** Minutes since midnight, e.g. 23 * 60 = 11:00 PM */
@@ -23,7 +30,16 @@ data class AlarmSettings(
     /** Optional safety cap: never schedule wake-up later than this time */
     val latestWakeCapEnabled: Boolean = false,
     /** Minutes since midnight, e.g. 9 * 60 = 9:00 AM */
-    val latestWakeCapMinute: Int = 9 * 60
+    val latestWakeCapMinute: Int = 9 * 60,
+    /** Detect falling asleep even when a video app keeps the screen awake */
+    val screenOnDetectionEnabled: Boolean = true,
+    val screenOnDetectionMode: ScreenOnDetectionMode = ScreenOnDetectionMode.TOUCH_ONLY,
+    /** Minutes of screen-on inactivity before triggering sleep confirmation */
+    val screenOnInactivityMinutes: Int = 20,
+    /** Pause playing video/audio when screen-on sleep is confirmed */
+    val autoPauseMedia: Boolean = true,
+    /** Lock/turn off the screen via Accessibility Service when screen-on sleep is confirmed */
+    val autoLockScreen: Boolean = true
 ) {
     fun targetSleepMinutes(): Int = when (wakeMode) {
         WakeMode.FIXED_DURATION -> fixedSleepMinutes

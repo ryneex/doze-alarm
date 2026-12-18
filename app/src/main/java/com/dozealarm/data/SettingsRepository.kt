@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.dozealarm.domain.AlarmRuntimeState
 import com.dozealarm.domain.AlarmSettings
+import com.dozealarm.domain.ScreenOnDetectionMode
 import com.dozealarm.domain.WakeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -32,6 +33,12 @@ class SettingsRepository(private val context: Context) {
         val LATEST_WAKE_CAP_ENABLED = booleanPreferencesKey("latest_wake_cap_enabled")
         val LATEST_WAKE_CAP_MINUTE = intPreferencesKey("latest_wake_cap_minute")
 
+        val SCREEN_ON_DETECTION_ENABLED = booleanPreferencesKey("screen_on_detection_enabled")
+        val SCREEN_ON_DETECTION_MODE = stringPreferencesKey("screen_on_detection_mode")
+        val SCREEN_ON_INACTIVITY_MINUTES = intPreferencesKey("screen_on_inactivity_minutes")
+        val AUTO_PAUSE_MEDIA = booleanPreferencesKey("auto_pause_media")
+        val AUTO_LOCK_SCREEN = booleanPreferencesKey("auto_lock_screen")
+
         val PENDING_SCREEN_OFF_MS = longPreferencesKey("pending_screen_off_ms")
         val DETECTED_SLEEP_MS = longPreferencesKey("detected_sleep_ms")
         val SCHEDULED_ALARM_MS = longPreferencesKey("scheduled_alarm_ms")
@@ -41,6 +48,10 @@ class SettingsRepository(private val context: Context) {
         val mode = prefs[Keys.WAKE_MODE]?.let {
             runCatching { WakeMode.valueOf(it) }.getOrNull()
         } ?: WakeMode.FIXED_DURATION
+
+        val screenOnMode = prefs[Keys.SCREEN_ON_DETECTION_MODE]?.let {
+            runCatching { ScreenOnDetectionMode.valueOf(it) }.getOrNull()
+        } ?: ScreenOnDetectionMode.TOUCH_ONLY
 
         AlarmSettings(
             isMonitoringEnabled = prefs[Keys.MONITORING_ENABLED] ?: true,
@@ -52,7 +63,12 @@ class SettingsRepository(private val context: Context) {
             sleepCycles = prefs[Keys.SLEEP_CYCLES] ?: 5,
             fallAsleepBufferMinutes = prefs[Keys.FALL_ASLEEP_BUFFER_MINUTES] ?: 15,
             latestWakeCapEnabled = prefs[Keys.LATEST_WAKE_CAP_ENABLED] ?: false,
-            latestWakeCapMinute = prefs[Keys.LATEST_WAKE_CAP_MINUTE] ?: (9 * 60)
+            latestWakeCapMinute = prefs[Keys.LATEST_WAKE_CAP_MINUTE] ?: (9 * 60),
+            screenOnDetectionEnabled = prefs[Keys.SCREEN_ON_DETECTION_ENABLED] ?: true,
+            screenOnDetectionMode = screenOnMode,
+            screenOnInactivityMinutes = prefs[Keys.SCREEN_ON_INACTIVITY_MINUTES] ?: 20,
+            autoPauseMedia = prefs[Keys.AUTO_PAUSE_MEDIA] ?: true,
+            autoLockScreen = prefs[Keys.AUTO_LOCK_SCREEN] ?: true
         )
     }
 
@@ -82,6 +98,11 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.FALL_ASLEEP_BUFFER_MINUTES] = updated.fallAsleepBufferMinutes
             prefs[Keys.LATEST_WAKE_CAP_ENABLED] = updated.latestWakeCapEnabled
             prefs[Keys.LATEST_WAKE_CAP_MINUTE] = updated.latestWakeCapMinute
+            prefs[Keys.SCREEN_ON_DETECTION_ENABLED] = updated.screenOnDetectionEnabled
+            prefs[Keys.SCREEN_ON_DETECTION_MODE] = updated.screenOnDetectionMode.name
+            prefs[Keys.SCREEN_ON_INACTIVITY_MINUTES] = updated.screenOnInactivityMinutes
+            prefs[Keys.AUTO_PAUSE_MEDIA] = updated.autoPauseMedia
+            prefs[Keys.AUTO_LOCK_SCREEN] = updated.autoLockScreen
         }
     }
 

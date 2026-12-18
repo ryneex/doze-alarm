@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.dozealarm.data.SettingsRepository
+import com.dozealarm.service.NightMonitorService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -26,6 +27,11 @@ class AlarmActionReceiver : BroadcastReceiver() {
                         scheduler.cancelInactivityCheck()
                         repo.clearAllRuntimeState()
                         NotificationHelper.cancelScheduledAlarmNotification(appContext)
+                    }
+
+                    ACTION_IM_AWAKE -> {
+                        NotificationHelper.cancelStillAwakeGraceNotification(appContext)
+                        NightMonitorService.notifyUserAwake()
                     }
 
                     ACTION_DISMISS_RINGING -> {
@@ -56,6 +62,7 @@ class AlarmActionReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION_CANCEL_SCHEDULED = "com.dozealarm.ACTION_CANCEL_SCHEDULED"
+        const val ACTION_IM_AWAKE = "com.dozealarm.ACTION_IM_AWAKE"
         const val ACTION_DISMISS_RINGING = "com.dozealarm.ACTION_DISMISS_RINGING"
         const val ACTION_SNOOZE_RINGING = "com.dozealarm.ACTION_SNOOZE_RINGING"
         private const val SNOOZE_DURATION_MS = 10L * 60L * 1000L

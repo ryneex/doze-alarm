@@ -19,10 +19,12 @@ object NotificationHelper {
     const val CHANNEL_MONITOR = "doze_monitor"
     const val CHANNEL_SCHEDULED = "doze_scheduled"
     const val CHANNEL_RINGING = "doze_ringing"
+    const val CHANNEL_GRACE = "doze_grace"
 
     const val NOTIF_ID_MONITOR = 1001
     const val NOTIF_ID_SCHEDULED = 1002
     const val NOTIF_ID_RINGING = 1003
+    const val NOTIF_ID_GRACE = 1004
 
     fun createChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -44,6 +46,16 @@ object NotificationHelper {
             description = "Silent confirmation when DozeAlarm automatically sets your wake-up alarm."
         }
 
+        val graceChannel = NotificationChannel(
+            CHANNEL_GRACE,
+            "Still Awake Check",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Subtle 30-second heads-up before pausing video and locking the screen."
+            setSound(null, null)
+            enableVibration(false)
+        }
+
         val ringingChannel = NotificationChannel(
             CHANNEL_RINGING,
             "Wake-Up Alarm",
@@ -56,7 +68,7 @@ object NotificationHelper {
         }
 
         manager.createNotificationChannels(
-            listOf(monitorChannel, scheduledChannel, ringingChannel)
+            listOf(monitorChannel, scheduledChannel, graceChannel, ringingChannel)
         )
     }
 
@@ -76,6 +88,35 @@ object NotificationHelper {
             .setSilent(true)
             .setContentIntent(openIntent)
             .build()
+    }
+
+    fun showStillAwakeGraceNotification(context: Context) {
+        val awakeIntent = PendingIntent.getBroadcast(
+            context,
+            20,
+            Intent(context, AlarmActionReceiver::class.java).apply {
+                action = AlarmActionReceiver.ACTION_IM_AWAKE
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_GRACE)
+            .setSmallIcon(R.drawable.ic_moon)
+            .setContentTitle("Still awake?")
+            .setContentText("Pausing video & setting sleep alarm in 30s — touch screen to cancel")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setSilent(true)
+            .setAutoCancel(true)
+            .addAction(0, "I'm Awake", awakeIntent)
+            .build()
+
+        context.getSystemService(NotificationManager::class.java)
+            .notify(NOTIF_ID_GRACE, notification)
+    }
+
+    fun cancelStillAwakeGraceNotification(context: Context) {
+        context.getSystemService(NotificationManager::class.java)
+            .cancel(NOTIF_ID_GRACE)
     }
 
     fun showScheduledAlarmNotification(

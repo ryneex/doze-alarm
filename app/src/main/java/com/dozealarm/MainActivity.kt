@@ -21,6 +21,7 @@ import com.dozealarm.alarm.NotificationHelper
 import com.dozealarm.data.SettingsRepository
 import com.dozealarm.domain.AlarmRuntimeState
 import com.dozealarm.domain.AlarmSettings
+import com.dozealarm.service.DozeAccessibilityService
 import com.dozealarm.service.NightMonitorService
 import com.dozealarm.ui.DozeAlarmScreen
 import com.dozealarm.ui.theme.DozeAlarmTheme
@@ -33,6 +34,7 @@ class MainActivity : ComponentActivity() {
 
     private var needsNotificationPermission by mutableStateOf(false)
     private var needsExactAlarmPermission by mutableStateOf(false)
+    private var isAccessibilityEnabled by mutableStateOf(false)
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -67,6 +69,7 @@ class MainActivity : ComponentActivity() {
                     runtimeState = runtimeState,
                     needsNotificationPermission = needsNotificationPermission,
                     needsExactAlarmPermission = needsExactAlarmPermission,
+                    isAccessibilityEnabled = isAccessibilityEnabled,
                     onRequestNotificationPermission = {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -80,6 +83,9 @@ class MainActivity : ComponentActivity() {
                                 }
                             )
                         }
+                    },
+                    onOpenAccessibilitySettings = {
+                        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                     },
                     onToggleMonitoring = { enabled ->
                         lifecycleScope.launch {
@@ -126,5 +132,6 @@ class MainActivity : ComponentActivity() {
             false
         }
         needsExactAlarmPermission = !scheduler.canScheduleExactAlarms()
+        isAccessibilityEnabled = DozeAccessibilityService.isEnabled()
     }
 }
