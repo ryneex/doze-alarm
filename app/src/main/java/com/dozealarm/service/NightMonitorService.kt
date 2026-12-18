@@ -192,8 +192,13 @@ class NightMonitorService : Service() {
         inGracePeriod = false
         lastActivityMs = timestampMs
         NotificationHelper.cancelStillAwakeGraceNotification(applicationContext)
-        if (screenOnWatchJob?.isActive == true) {
+
+        if (wasInGrace) {
+            // Cancel active 30s grace countdown immediately and restart the watch loop
             scheduleScreenOnInactivityTimer()
+        }
+
+        if (screenOnWatchJob?.isActive == true) {
             val triggerAt = timestampMs + currentSettings.screenOnInactivityMinutes * 60L * 1000L
             publishStatus(
                 buildWatchingScreenOnStatus(currentSettings, timestampMs, triggerAt),
@@ -322,32 +327,45 @@ class NightMonitorService : Service() {
     private fun scheduleScreenOnInactivityTimer() {
         screenOnWatchJob?.cancel()
         screenOnWatchJob = serviceScope.launch {
-            val settings = repository.getSettings()
-            val delayMs = settings.screenOnInactivityMinutes * 60L * 1000L
-            delay(delayMs)
+            while (true) {
+                val settings = repository.getSettings()
+                val delayMs = settings.screenOnInactivityMinutes * 60L * 1000L
+                val deadlineMs = lastActivityMs + delayMs
+                val remainingMs = deadlineMs - System.currentTimeMillis()
+                if (remainingMs > 0L) {
+                    delay(remainingMs)
+                    continue
+                }
 
-            // Re-verify preconditions before showing grace prompt
-            if (!shouldTriggerScreenOnSleep(settings)) return@launch
+                // Re-verify preconditions before showing grace prompt
+                if (!shouldTriggerScreenOnSleep(settings)) return@launch
 
-            inGracePeriod = true
-            publishStatus(
-                MonitorStatus(
-                    phase = MonitorPhase.GRACE_PERIOD,
-                    headline = "Checking if asleep (30s)",
-                    detail = "No activity detected — pausing video & setting alarm in 30s unless you touch screen",
-                    lastActivityEpochMillis = lastActivityMs,
-                    triggerAtEpochMillis = System.currentTimeMillis() + GRACE_PERIOD_MS
-                ),
-                forceNotification = true
-            )
-            NotificationHelper.showStillAwakeGraceNotification(applicationContext)
-            delay(GRACE_PERIOD_MS)
+                inGracePeriod = true
+                publishStatus(
+                    MonitorStatus(
+                        phase = MonitorPhase.GRACE_PERIOD,
+                        headline = "Checking if asleep (30s)",
+                        detail = "No activity detected — pausing video & setting alarm in 30s unless you touch screen",
+                        lastActivityEpochMillis = lastActivityMs,
+                        triggerAtEpochMillis = System.currentTimeMillis() + GRACE_PERIOD_MS
+                    ),
+                    forceNotification = true
+                )
+                NotificationHelper.showStillAwakeGraceNotification(applicationContext)
+                delay(GRACE_PERIOD_MS)
 
-            inGracePeriod = false
-            NotificationHelper.cancelStillAwakeGraceNotification(applicationContext)
-            if (!shouldTriggerScreenOnSleep(settings)) return@launch
+                inGracePeriod = false
+                NotificationHelper.cancelStillAwakeGraceNotification(applicationContext)
+                if (!shouldTriggerScreenOnSleep(settings)) return@launch
 
-            triggerScreenOnSleepConfirmed(settings)
+                // Final check in case a touch landed right at the end of grace
+                if (System.currentTimeMillis() - lastActivityMs < delayMs) {
+                    continue
+                }
+
+                triggerScreenOnSleepConfirmed(settings)
+                return@launch
+            }
         }
     }
 

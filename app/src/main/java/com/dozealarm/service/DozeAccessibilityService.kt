@@ -102,9 +102,6 @@ class DozeAccessibilityService : AccessibilityService() {
 
     private fun dispatchTouch(source: String) {
         val now = System.currentTimeMillis()
-        // Debounce rapid touch/scroll bursts to at most once every 3 seconds
-        val prev = lastTouchEpochMillis.get()
-        if (now - prev < 3_000L) return
         lastTouchEpochMillis.set(now)
         Log.d(TAG, "Touch detected via $source -> timer reset")
         touchListeners.forEach { it(now) }
