@@ -13,11 +13,13 @@
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/home-dark.png" alt="DozeAlarm Dark Mode" width="250" />
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/settings-dark.png" alt="Watching Videos & Alarm Sound Settings" width="250" />
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/home-light.png" alt="DozeAlarm Light Mode" width="250" />
+  <img src="docs/screenshots/home-light.png" alt="DozeAlarm home screen, light mode" width="200" />
+  &nbsp;
+  <img src="docs/screenshots/home-dark.png" alt="DozeAlarm home screen, dark mode" width="200" />
+  &nbsp;
+  <img src="docs/screenshots/settings-dark.png" alt="Watching videos and alarm sound settings" width="200" />
+  &nbsp;
+  <img src="docs/screenshots/alarm-dark.png" alt="Alarm screen with swipe to dismiss or snooze" width="200" />
 </p>
 
 ---
