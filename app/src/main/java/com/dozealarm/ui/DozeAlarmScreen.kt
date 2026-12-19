@@ -203,7 +203,8 @@ fun DozeAlarmScreen(
                     onRequestExactAlarmPermission = onRequestExactAlarmPermission,
                     onRequestFullScreenIntentPermission = onRequestFullScreenIntentPermission,
                     onOpenAccessibilitySettings = onOpenAccessibilitySettings,
-                    onOpenMiuiPermissions = onOpenMiuiPermissions
+                    onOpenMiuiPermissions = onOpenMiuiPermissions,
+                    onOpenAppInfo = onOpenAppInfo
                 )
             }
 
@@ -675,42 +676,6 @@ fun DozeAlarmScreen(
             }
             }
 
-            // Compact Background Reliability footer strip
-            item(key = "reliability") {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Battery & Autostart",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Allow unrestricted battery & lock-screen popups",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    TextButton(onClick = onOpenAppInfo) {
-                        Text("Open")
-                    }
-                }
-            }
-            }
-
             item(key = "spacer") {
                 Spacer(modifier = Modifier.height(12.dp))
             }
@@ -1133,7 +1098,8 @@ private fun PermissionsStatusCard(
     onRequestExactAlarmPermission: () -> Unit,
     onRequestFullScreenIntentPermission: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
-    onOpenMiuiPermissions: () -> Unit
+    onOpenMiuiPermissions: () -> Unit,
+    onOpenAppInfo: () -> Unit
 ) {
     val items = buildList {
         add(
@@ -1174,6 +1140,15 @@ private fun PermissionsStatusCard(
                 )
             )
         }
+        add(
+            PermissionItemUi(
+                title = "Unrestricted Battery",
+                granted = permissions.batteryUnrestricted,
+                impactIfMissing = "Phone's battery saver may kill sleep monitoring overnight.",
+                actionLabel = "Open",
+                onFix = onOpenAppInfo
+            )
+        )
         if (permissions.isXiaomiDevice) {
             val missingParts = buildList {
                 if (permissions.miuiShowOnLockScreenGranted == false) add("Show on Lock screen")

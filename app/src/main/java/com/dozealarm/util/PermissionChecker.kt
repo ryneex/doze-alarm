@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
 import androidx.core.content.ContextCompat
@@ -19,6 +20,7 @@ data class PermissionSnapshot(
     val exactAlarmsGranted: Boolean = true,
     val fullScreenIntentGranted: Boolean = true,
     val accessibilityGranted: Boolean = false,
+    val batteryUnrestricted: Boolean = true,
     val isXiaomiDevice: Boolean = false,
     val miuiShowOnLockScreenGranted: Boolean? = null,
     val miuiBackgroundPopupGranted: Boolean? = null
@@ -52,6 +54,8 @@ object PermissionChecker {
         }
 
         val accessibilityGranted = DozeAccessibilityService.isEnabled()
+        val batteryUnrestricted = context.getSystemService(PowerManager::class.java)
+            ?.isIgnoringBatteryOptimizations(context.packageName) ?: true
         val isXiaomi = isXiaomiFamily()
 
         val miuiLockScreen = if (isXiaomi) checkMiuiOp(context, MIUI_OP_SHOW_ON_LOCK_SCREEN) else null
@@ -62,6 +66,7 @@ object PermissionChecker {
             exactAlarmsGranted = exactAlarmsGranted,
             fullScreenIntentGranted = fullScreenIntentGranted,
             accessibilityGranted = accessibilityGranted,
+            batteryUnrestricted = batteryUnrestricted,
             isXiaomiDevice = isXiaomi,
             miuiShowOnLockScreenGranted = miuiLockScreen,
             miuiBackgroundPopupGranted = miuiBgPopup
