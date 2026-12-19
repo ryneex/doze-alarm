@@ -10,6 +10,18 @@
 
 ---
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/home-dark.png" alt="DozeAlarm Dark Mode" width="250" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/settings-dark.png" alt="Watching Videos & Alarm Sound Settings" width="250" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/home-light.png" alt="DozeAlarm Light Mode" width="250" />
+</p>
+
+---
+
 ### Why DozeAlarm?
 Most alarm apps require you to manually set an alarm *before* bed. If you accidentally doze off scrolling or watching videos at 2 AM, you either oversleep or wake up to a dead battery with videos still playing all night.
 
