@@ -82,11 +82,17 @@ No. The app has no `INTERNET` permission, no analytics and no account. Settings 
 **Why does it ask for Accessibility permission?**
 Only to detect touches while a video keeps the screen on, and to lock the screen. It's configured so it can't read what's on your screen (`canRetrieveWindowContent="false"`). It's optional; screen-off detection works without it.
 
+**Accessibility is greyed out with "Restricted setting".**
+Android restricts Accessibility for apps installed outside the Play Store. Open **Settings → Apps → DozeAlarm** and look for **Allow restricted settings**. Depending on the phone it is in the **⋮** menu (top right) or shown on the app's info or battery page, and it appears only after you have tried to enable Accessibility once. Allow it, then go back and enable the service.
+
 **Does it drain the battery?**
 No noticeable drain. It relies on system screen events, and the touch and motion sensors only run during your night window while the screen is on.
 
 **Does it work on Xiaomi (MIUI / HyperOS), Samsung, OnePlus and other phones with aggressive battery saving?**
 Yes, once background restrictions are lifted. The **Permissions** card at the top of the app shows what's missing and opens the right settings page, including MIUI's lock-screen and pop-up permissions.
+
+**Google Play Protect warns or blocks the install. Is the app safe?**
+The warning appears because the app is new, is not distributed through Google Play, and uses an Accessibility service. It is open source, has no internet permission, and every release is signed with the same key (certificate SHA-256 `71002338427f488f8bd766b6c6b48120523ec95f1adc2f316735277b70fca606`; check it with `apksigner verify --print-certs`). On the warning, tap **More details** → **Install anyway**. If there is no **Install anyway** option, either tap **Send app for security check** and try again after the scan, or briefly turn off **Scan apps with Play Protect** (Play Store → profile icon → Play Protect → settings), install, then turn it back on.
 
 ---
 
@@ -94,8 +100,8 @@ Yes, once background restrictions are lifted. The **Permissions** card at the to
 
 ### Download APK (Recommended)
 1. Download the latest `DozeAlarm-vX.Y.Z.apk` (under 2 MB) from the **Releases** tab (or track updates automatically with **Obtainium**).
-2. Install on Android 8.0+ (API 26+).
-3. Open **DozeAlarm** and grant **Notifications**, **Exact Alarms**, and (for video detection / auto-lock) **Accessibility**.
+2. Install on Android 8.0+ (API 26+). If Play Protect shows a warning, see the FAQ above.
+3. Open **DozeAlarm** and grant **Notifications**, **Exact Alarms**, and (for video detection / auto-lock) **Accessibility**. If Accessibility is greyed out, see the FAQ (**Allow restricted settings**).
 4. *(MIUI / HyperOS / aggressive OEMs)*: Open the **Permissions** card at the top of the app and allow **No restrictions** (battery), **Autostart**, **Lock screen notifications**, and **Floating notifications**.
 
 ### Build from Source
