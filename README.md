@@ -62,13 +62,41 @@ Most alarm apps require you to manually set an alarm *before* bed. If you accide
 
 ---
 
+## FAQ
+
+**How do I get an alarm set automatically if I fall asleep watching YouTube, Netflix or TikTok on my phone?**
+Turn on DozeAlarm and pick your night window (for example 11 PM – 4 AM). If you stop using your phone during that window, it decides you've fallen asleep and sets an alarm for the amount of sleep you chose, counted from when you actually dozed off. If a video is still playing, it can also pause it and lock the screen.
+
+**Does it work when a video app keeps the screen on?**
+Yes. With **Watching Videos** on, it notices when you stop touching the screen (and, optionally, when the phone stops moving), so it works even when the screen never turns off by itself.
+
+**Will checking the time at night reset or cancel my alarm?**
+No. Glancing at the lock screen doesn't count as waking up. Only staying unlocked and active for 3+ minutes asks whether you're awake, and you choose to reset, extend or keep the alarm.
+
+**Do I still need to set an alarm before bed?**
+No, and that's the point. Regular alarm clocks, bedtime modes and most sleep trackers are built around a bedtime you plan in advance. DozeAlarm is for the nights you didn't plan to fall asleep.
+
+**Does it use the internet or collect data?**
+No. The app has no `INTERNET` permission, no analytics and no account. Settings and the 7-night history stay on your phone.
+
+**Why does it ask for Accessibility permission?**
+Only to detect touches while a video keeps the screen on, and to lock the screen. It's configured so it can't read what's on your screen (`canRetrieveWindowContent="false"`). It's optional; screen-off detection works without it.
+
+**Does it drain the battery?**
+No noticeable drain. It relies on system screen events, and the touch and motion sensors only run during your night window while the screen is on.
+
+**Does it work on Xiaomi (MIUI / HyperOS), Samsung, OnePlus and other phones with aggressive battery saving?**
+Yes, once background restrictions are lifted. The **Permissions** card at the top of the app shows what's missing and opens the right settings page, including MIUI's lock-screen and pop-up permissions.
+
+---
+
 ## Installation
 
 ### Download APK (Recommended)
 1. Download the latest `app-release.apk` (~1.2 MB) from the **Releases** tab (or track updates automatically with **Obtainium**).
 2. Install on Android 8.0+ (API 26+).
 3. Open **DozeAlarm** and grant **Notifications**, **Exact Alarms**, and (for video detection / auto-lock) **Accessibility**.
-4. *(MIUI / HyperOS / aggressive OEMs)*: Tap **Battery & Autostart → Open** at the bottom of the app and allow **No restrictions**, **Autostart**, **Lock screen notifications**, and **Floating notifications**.
+4. *(MIUI / HyperOS / aggressive OEMs)*: Open the **Permissions** card at the top of the app and allow **No restrictions** (battery), **Autostart**, **Lock screen notifications**, and **Floating notifications**.
 
 ### Build from Source
 Requirements: JDK 17 + Android SDK 35 (or Android Studio Ladybug+).

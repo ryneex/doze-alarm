@@ -1,0 +1,28 @@
+<p>Fell asleep scrolling or watching videos again? <b>DozeAlarm</b> notices when you doze off on your phone at night and sets your morning alarm for you, counted from when you actually fell asleep. No alarm to plan before bed.</p>
+
+<p><b>How it works</b></p>
+<ul>
+<li>Pick a night window (for example 11 PM – 4 AM) and how long you want to sleep.</li>
+<li>If the screen goes off and stays off, DozeAlarm confirms you're asleep and schedules an exact alarm.</li>
+<li>If a video app keeps the screen on, it watches for touches (and optionally motion) instead, and can pause the video and lock the screen.</li>
+<li>Checking the time at night doesn't reset anything. Staying awake for a few minutes lets you reset, extend or keep the alarm.</li>
+</ul>
+
+<p><b>Features</b></p>
+<ul>
+<li>Fixed hours or 90-minute sleep cycles, plus an optional latest wake-up time</li>
+<li>Draggable 24-hour timeline and a preview of tonight's wake-up time</li>
+<li>Alarm screen with one swipe control: right to dismiss, left to snooze</li>
+<li>Custom ringtone, gentle fade-in, vibration and snooze length</li>
+<li>Last-night summary with a 7-night chart, stored on your phone only</li>
+<li>Quick Settings tile and home-screen widget</li>
+<li>Light, dark and Material You themes</li>
+<li>Guided setup and a permissions checklist, including Xiaomi / MIUI / HyperOS settings</li>
+</ul>
+
+<p><b>Privacy</b></p>
+<ul>
+<li>No internet permission, no analytics, no account</li>
+<li>The optional Accessibility service can't read screen content; it's only used to detect touches and lock the screen</li>
+<li>About 1.2 MB, open source under the MIT license</li>
+</ul>
