@@ -54,7 +54,8 @@ class AlarmActionReceiver : BroadcastReceiver() {
                             scheduler.scheduleWakeAlarm(extendedAlarm)
                             repo.setScheduledAlarm(
                                 detectedSleepMillis = state.detectedSleepEpochMillis,
-                                alarmEpochMillis = extendedAlarm
+                                alarmEpochMillis = extendedAlarm,
+                                recordHistory = false
                             )
                             val sleepMs = state.detectedSleepEpochMillis ?: System.currentTimeMillis()
                             NotificationHelper.showScheduledAlarmNotification(
@@ -72,6 +73,7 @@ class AlarmActionReceiver : BroadcastReceiver() {
 
                     ACTION_DISMISS_RINGING -> {
                         appContext.stopService(Intent(appContext, AlarmRingService::class.java))
+                        repo.recordDismissed()
                     }
 
                     ACTION_SNOOZE_RINGING -> {
@@ -80,9 +82,11 @@ class AlarmActionReceiver : BroadcastReceiver() {
                         val now = System.currentTimeMillis()
                         val snoozeAt = now + settings.snoozeMinutes * 60L * 1000L
                         scheduler.scheduleWakeAlarm(snoozeAt)
+                        repo.recordSnooze()
                         repo.setScheduledAlarm(
                             detectedSleepMillis = now,
-                            alarmEpochMillis = snoozeAt
+                            alarmEpochMillis = snoozeAt,
+                            recordHistory = false
                         )
                         NotificationHelper.showScheduledAlarmNotification(
                             context = appContext,

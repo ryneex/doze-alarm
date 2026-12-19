@@ -42,7 +42,13 @@ Most alarm apps require you to manually set an alarm *before* bed. If you accide
 - **3-Minute "Back Awake?" Prompt**: Brief phone checks (< 3m) leave your scheduled alarm untouched; staying actively unlocked for 3+ minutes pops a floating banner to **Reset**, **Extend +30m**, or **Keep** the alarm.
 - **Configurable Wake-Up Math**: Toggle between **Fixed Hours** (e.g. `7h 30m`) and **Sleep Cycles** (`3–6 × 90m` + fall-asleep buffer), plus an optional **Latest Wake-Up Cap**.
 - **Live Status & Countdown**: Visible in-app, in the notification shade, and on the lock screen with a zero-battery ticking countdown and **Reset Timer** / **Cancel Alarm** actions.
-- **Alarm Sound & Theme**: Custom ringtone picker, smooth 20s gentle fade-in, vibration toggle, `5m / 10m / 15m` snooze, **Test Alarm (5s)**, and **Auto / Dark / Light** Material 3 themes.
+- **Alarm Sound & Theme**: Custom ringtone picker, smooth 20s gentle fade-in, vibration toggle, `5m / 10m / 15m` snooze, **Test Alarm (5s)**, and **Auto / Dark / Light / Material You** themes (dynamic colors on Android 12+).
+- **Tonight's Wake-Up Preview**: Outside your night window the dashboard shows the wake-up range you'd get if you fell asleep at the start or end of the window. Times follow your system 12h/24h setting.
+- **Draggable Timeline**: Drag the ends of the night window right on the 24-hour timeline (snaps to 15 min), with markers for the projected wake time, the latest wake-up cap, and the current time.
+- **Last Night Card**: Fell asleep, woke, time slept and snooze count for your last night, plus a 7-night chart. Stored on-device only.
+- **First-Run Setup**: A short skippable walkthrough for your night window, sleep length, permissions and a test alarm.
+- **Quick Settings Tile & Home-Screen Widget**: Toggle monitoring and see the alarm time without opening the app.
+- **Alarm Screen**: Large live clock with a single swipe control (right to dismiss, left to snooze), haptic feedback when it arms, and TalkBack actions for both.
 
 ---
 
@@ -78,18 +84,23 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 ```text
 app/src/main/java/com/dozealarm/
 ├── DozeAlarmApp.kt                  # Notification channel initialization
-├── MainActivity.kt                  # Compose host, permissions, & ringtone picker
+├── MainActivity.kt                  # Compose host, onboarding gate, permissions, & ringtone picker
 ├── domain/
 │   ├── AlarmSettings.kt             # Settings & runtime state models
 │   ├── MonitorStatus.kt             # Live monitor state holder
 │   ├── MotionFilter.kt              # Orientation-agnostic gravity filter
+│   ├── SleepHistory.kt              # Last-7-nights history model & serialization
 │   └── SleepWindowCalculator.kt     # Pure Kotlin night-window & wake-time math
 ├── data/
 │   └── SettingsRepository.kt        # Jetpack DataStore persistence
 ├── service/
 │   ├── NightMonitorService.kt       # Coordinates screen-off & screen-on detection
 │   ├── DozeAccessibilityService.kt  # Privacy-safe touch detector & screen locker
+│   ├── MonitoringController.kt      # Shared start/stop logic for app, tile & widget
+│   ├── MonitorTileService.kt        # Quick Settings tile
 │   └── MotionMonitor.kt             # Low-power accelerometer wrapper
+├── widget/
+│   └── DozeWidgetProvider.kt        # Home-screen widget (RemoteViews)
 ├── alarm/
 │   ├── AlarmScheduler.kt            # Exact AlarmManager scheduling
 │   ├── InactivityCheckReceiver.kt   # Confirms screen-off sleep after delay
@@ -100,7 +111,10 @@ app/src/main/java/com/dozealarm/
 │   ├── BootReceiver.kt              # Restores monitoring & alarms after reboot
 │   └── NotificationHelper.kt        # Notification channels & builders
 └── ui/
-    ├── DozeAlarmScreen.kt           # Single-screen Compose dashboard
+    ├── DozeAlarmScreen.kt           # Dashboard scaffold (list of section cards)
+    ├── components/                  # Shared cards, pills, switch rows, pickers
+    ├── sections/                    # Header, permissions, status hero, wake-up, window, sound, last night
+    ├── onboarding/                  # First-run walkthrough
     ├── AlarmRingActivity.kt         # Lock-screen full-screen alarm UI
     └── theme/Theme.kt               # Material 3 Dark & Light color schemes
 ```

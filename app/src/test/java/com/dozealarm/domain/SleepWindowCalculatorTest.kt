@@ -91,4 +91,74 @@ class SleepWindowCalculatorTest {
         val wake = SleepWindowCalculator.calculateWakeUpTime(sleepAt, settings)
         assertEquals(ZonedDateTime.of(2026, 12, 19, 6, 30, 0, 0, zone), wake)
     }
+
+    @Test
+    fun formatTime_respects24HourFlag() {
+        val t = ZonedDateTime.of(2026, 12, 19, 21, 5, 0, 0, zone)
+        assertEquals("21:05", SleepWindowCalculator.formatTime(t, is24Hour = true))
+        assertEquals("00:30", SleepWindowCalculator.formatMinutesOfDay(30, is24Hour = true))
+        assertTrue(SleepWindowCalculator.formatTime(t, is24Hour = false).startsWith("9:05"))
+    }
+
+    @Test
+    fun wakeRange_outsideWindow_usesNextWindowStartAndEnd() {
+        // 2:00 PM, window 11 PM -> 4 AM, fixed 7h30
+        val now = ZonedDateTime.of(2026, 12, 19, 14, 0, 0, 0, zone)
+        val settings = AlarmSettings(
+            nightWindowStartMinute = 23 * 60,
+            nightWindowEndMinute = 4 * 60,
+            fixedSleepMinutes = 7 * 60 + 30
+        )
+
+        val (earliest, latest) = SleepWindowCalculator.wakeRangeForNextWindow(now, settings)!!
+        assertEquals(ZonedDateTime.of(2026, 12, 20, 6, 30, 0, 0, zone), earliest)
+        assertEquals(ZonedDateTime.of(2026, 12, 20, 11, 30, 0, 0, zone), latest)
+    }
+
+    @Test
+    fun wakeRange_insideWindow_startsFromNow() {
+        val now = ZonedDateTime.of(2026, 12, 20, 1, 0, 0, 0, zone)
+        val settings = AlarmSettings(
+            nightWindowStartMinute = 23 * 60,
+            nightWindowEndMinute = 4 * 60,
+            fixedSleepMinutes = 6 * 60
+        )
+
+        val (earliest, latest) = SleepWindowCalculator.wakeRangeForNextWindow(now, settings)!!
+        assertEquals(ZonedDateTime.of(2026, 12, 20, 7, 0, 0, 0, zone), earliest)
+        assertEquals(ZonedDateTime.of(2026, 12, 20, 10, 0, 0, 0, zone), latest)
+    }
+
+    @Test
+    fun wakeRange_respectsLatestWakeCap() {
+        val now = ZonedDateTime.of(2026, 12, 19, 14, 0, 0, 0, zone)
+        val settings = AlarmSettings(
+            nightWindowStartMinute = 23 * 60,
+            nightWindowEndMinute = 4 * 60,
+            fixedSleepMinutes = 7 * 60 + 30,
+            latestWakeCapEnabled = true,
+            latestWakeCapMinute = 9 * 60
+        )
+
+        val (earliest, latest) = SleepWindowCalculator.wakeRangeForNextWindow(now, settings)!!
+        assertEquals(ZonedDateTime.of(2026, 12, 20, 6, 30, 0, 0, zone), earliest)
+        assertEquals(ZonedDateTime.of(2026, 12, 20, 9, 0, 0, 0, zone), latest)
+    }
+
+    @Test
+    fun wakeRange_allDayWindow_returnsNull() {
+        val now = ZonedDateTime.of(2026, 12, 19, 14, 0, 0, 0, zone)
+        val settings = AlarmSettings(nightWindowStartMinute = 0, nightWindowEndMinute = 0)
+        assertEquals(null, SleepWindowCalculator.wakeRangeForNextWindow(now, settings))
+    }
+
+    @Test
+    fun wakeMinuteOfDay_wrapsPastMidnightAndRespectsCap() {
+        val settings = AlarmSettings(fixedSleepMinutes = 7 * 60 + 30)
+        // Asleep at 11:00 PM -> 6:30 AM
+        assertEquals(6 * 60 + 30, SleepWindowCalculator.wakeMinuteOfDayForSleepAt(23 * 60, settings))
+
+        val capped = settings.copy(latestWakeCapEnabled = true, latestWakeCapMinute = 5 * 60)
+        assertEquals(5 * 60, SleepWindowCalculator.wakeMinuteOfDayForSleepAt(23 * 60, capped))
+    }
 }

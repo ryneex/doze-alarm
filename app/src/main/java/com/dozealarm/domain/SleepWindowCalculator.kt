@@ -7,8 +7,19 @@ import java.util.Locale
 
 object SleepWindowCalculator {
 
-    private val timeFormatter: DateTimeFormatter =
+    private val time12Formatter: DateTimeFormatter =
         DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
+    private val time24Formatter: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
+
+    /**
+     * Supplies the system 12/24-hour preference. Installed by the Android layer
+     * (see DozeAlarmApp) so this object stays free of Android dependencies and unit-testable.
+     */
+    @Volatile
+    var hourFormatProvider: () -> Boolean = { false }
+
+    fun is24Hour(): Boolean = hourFormatProvider()
 
     /**
      * Returns true if [time] falls within [startMinute, endMinute].
@@ -69,8 +80,8 @@ object SleepWindowCalculator {
         return LocalTime.of(normalized / 60, normalized % 60)
     }
 
-    fun formatMinutesOfDay(minutesSinceMidnight: Int): String {
-        return minutesToLocalTime(minutesSinceMidnight).format(timeFormatter)
+    fun formatMinutesOfDay(minutesSinceMidnight: Int, is24Hour: Boolean = is24Hour()): String {
+        return minutesToLocalTime(minutesSinceMidnight).format(formatterFor(is24Hour))
     }
 
     fun formatDuration(totalMinutes: Int): String {
@@ -83,7 +94,59 @@ object SleepWindowCalculator {
         }
     }
 
-    fun formatTime(zonedDateTime: ZonedDateTime): String {
-        return zonedDateTime.format(timeFormatter)
+    fun formatTime(zonedDateTime: ZonedDateTime, is24Hour: Boolean = is24Hour()): String {
+        return zonedDateTime.format(formatterFor(is24Hour))
+    }
+
+    private fun formatterFor(is24Hour: Boolean) = if (is24Hour) time24Formatter else time12Formatter
+
+    /**
+     * Next moment at or after [from] when the clock reads [minuteOfDay].
+     */
+    private fun nextOccurrence(from: ZonedDateTime, minuteOfDay: Int): ZonedDateTime {
+        val t = minutesToLocalTime(minuteOfDay)
+        val candidate = from.withHour(t.hour).withMinute(t.minute).withSecond(0).withNano(0)
+        return if (candidate.isBefore(from)) candidate.plusDays(1) else candidate
+    }
+
+    /**
+     * The earliest moment the user could plausibly fall asleep for the current/upcoming night
+     * window: [now] when already inside the window, otherwise the next window start.
+     */
+    fun earliestSleepMoment(now: ZonedDateTime, settings: AlarmSettings): ZonedDateTime {
+        val inside = isWithinNightWindow(
+            now.toLocalTime(),
+            settings.nightWindowStartMinute,
+            settings.nightWindowEndMinute
+        )
+        return if (inside) now else nextOccurrence(now, settings.nightWindowStartMinute)
+    }
+
+    /**
+     * The range of possible wake-up times for the upcoming (or current) night window:
+     * falling asleep at the earliest moment (now if already inside the window, otherwise
+     * the window start) versus the latest moment (the window end).
+     *
+     * Returns null when the window covers the whole day (start == end).
+     */
+    fun wakeRangeForNextWindow(
+        now: ZonedDateTime,
+        settings: AlarmSettings
+    ): Pair<ZonedDateTime, ZonedDateTime>? {
+        if (settings.nightWindowStartMinute == settings.nightWindowEndMinute) return null
+        val earliestSleep = earliestSleepMoment(now, settings)
+        val latestSleep = nextOccurrence(earliestSleep, settings.nightWindowEndMinute)
+        return calculateWakeUpTime(earliestSleep, settings) to calculateWakeUpTime(latestSleep, settings)
+    }
+
+    /**
+     * Minute-of-day of the wake-up time if the user falls asleep at [sleepMinuteOfDay].
+     * Uses a fixed UTC reference day so DST never skews the result.
+     */
+    fun wakeMinuteOfDayForSleepAt(sleepMinuteOfDay: Int, settings: AlarmSettings): Int {
+        val sleepAt = ZonedDateTime.of(2001, 1, 1, 0, 0, 0, 0, java.time.ZoneOffset.UTC)
+            .plusMinutes(((sleepMinuteOfDay % 1440) + 1440L) % 1440L)
+        val wake = calculateWakeUpTime(sleepAt, settings)
+        return wake.hour * 60 + wake.minute
     }
 }

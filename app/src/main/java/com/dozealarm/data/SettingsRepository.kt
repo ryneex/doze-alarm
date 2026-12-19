@@ -12,8 +12,12 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.dozealarm.domain.AlarmRuntimeState
 import com.dozealarm.domain.AlarmSettings
 import com.dozealarm.domain.AppThemeMode
+import com.dozealarm.domain.SleepHistory
+import com.dozealarm.domain.SleepNight
 import com.dozealarm.domain.ScreenOnDetectionMode
 import com.dozealarm.domain.WakeMode
+import com.dozealarm.service.MonitorTileService
+import com.dozealarm.widget.DozeWidgetProvider
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -49,6 +53,8 @@ class SettingsRepository(private val context: Context) {
         val PENDING_SCREEN_OFF_MS = longPreferencesKey("pending_screen_off_ms")
         val DETECTED_SLEEP_MS = longPreferencesKey("detected_sleep_ms")
         val SCHEDULED_ALARM_MS = longPreferencesKey("scheduled_alarm_ms")
+        val SLEEP_HISTORY = stringPreferencesKey("sleep_history")
+        val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
     }
 
     val settingsFlow: Flow<AlarmSettings> = context.dataStore.data.map { prefs ->
@@ -97,9 +103,60 @@ class SettingsRepository(private val context: Context) {
         )
     }
 
+    val historyFlow: Flow<List<SleepNight>> = context.dataStore.data.map { prefs ->
+        SleepHistory.parse(prefs[Keys.SLEEP_HISTORY])
+    }
+
+    /**
+     * Whether first-run onboarding was completed; null until [ensureOnboardingState] has run.
+     * Only the explicit flag is read here: saved settings change while onboarding is in progress.
+     */
+    val onboardingDoneFlow: Flow<Boolean?> = context.dataStore.data.map { prefs ->
+        prefs[Keys.ONBOARDING_DONE]
+    }
+
+    /**
+     * Decides once, at launch, whether this install predates onboarding. Installs that already
+     * had saved settings count as done so updating never replays it; fresh installs get an
+     * explicit false that only [setOnboardingDone] clears.
+     */
+    suspend fun ensureOnboardingState() {
+        context.dataStore.edit { prefs ->
+            if (prefs[Keys.ONBOARDING_DONE] == null) {
+                prefs[Keys.ONBOARDING_DONE] =
+                    prefs[Keys.NIGHT_START_MINUTE] != null || prefs[Keys.MONITORING_ENABLED] != null
+            }
+        }
+    }
+
+    suspend fun setOnboardingDone() {
+        context.dataStore.edit { prefs -> prefs[Keys.ONBOARDING_DONE] = true }
+    }
+
+    suspend fun recordSnooze() {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.SLEEP_HISTORY] =
+                SleepHistory.serialize(SleepHistory.recordSnooze(SleepHistory.parse(prefs[Keys.SLEEP_HISTORY])))
+        }
+    }
+
+    suspend fun recordDismissed(nowMs: Long = System.currentTimeMillis()) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.SLEEP_HISTORY] = SleepHistory.serialize(
+                SleepHistory.recordDismissed(SleepHistory.parse(prefs[Keys.SLEEP_HISTORY]), nowMs)
+            )
+        }
+    }
+
     suspend fun getSettings(): AlarmSettings = settingsFlow.first()
 
     suspend fun getRuntimeState(): AlarmRuntimeState = runtimeStateFlow.first()
+
+    /** Refreshes the Quick Settings tile and home-screen widget after state they display changed. */
+    private suspend fun notifySurfaces() {
+        MonitorTileService.requestRefresh(context)
+        DozeWidgetProvider.refresh(context)
+    }
 
     suspend fun updateSettings(transform: (AlarmSettings) -> AlarmSettings) {
         val current = getSettings()
@@ -131,6 +188,12 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.SNOOZE_MINUTES] = updated.snoozeMinutes
             prefs[Keys.THEME_MODE] = updated.themeMode.name
         }
+        if (updated.isMonitoringEnabled != current.isMonitoringEnabled ||
+            updated.nightWindowStartMinute != current.nightWindowStartMinute ||
+            updated.nightWindowEndMinute != current.nightWindowEndMinute
+        ) {
+            notifySurfaces()
+        }
     }
 
     suspend fun setPendingScreenOff(epochMillis: Long?) {
@@ -143,8 +206,25 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
-    suspend fun setScheduledAlarm(detectedSleepMillis: Long?, alarmEpochMillis: Long?) {
+    /**
+     * @param recordHistory true when this is a freshly detected sleep (starts a new history
+     * entry); false for snooze / extend, which only move the existing alarm.
+     */
+    suspend fun setScheduledAlarm(
+        detectedSleepMillis: Long?,
+        alarmEpochMillis: Long?,
+        recordHistory: Boolean = true
+    ) {
         context.dataStore.edit { prefs ->
+            if (recordHistory && detectedSleepMillis != null && alarmEpochMillis != null) {
+                prefs[Keys.SLEEP_HISTORY] = SleepHistory.serialize(
+                    SleepHistory.recordScheduled(
+                        SleepHistory.parse(prefs[Keys.SLEEP_HISTORY]),
+                        detectedSleepMillis,
+                        alarmEpochMillis
+                    )
+                )
+            }
             prefs.remove(Keys.PENDING_SCREEN_OFF_MS)
             if (detectedSleepMillis == null) {
                 prefs.remove(Keys.DETECTED_SLEEP_MS)
@@ -157,6 +237,7 @@ class SettingsRepository(private val context: Context) {
                 prefs[Keys.SCHEDULED_ALARM_MS] = alarmEpochMillis
             }
         }
+        notifySurfaces()
     }
 
     suspend fun clearAllRuntimeState() {
@@ -165,5 +246,6 @@ class SettingsRepository(private val context: Context) {
             prefs.remove(Keys.DETECTED_SLEEP_MS)
             prefs.remove(Keys.SCHEDULED_ALARM_MS)
         }
+        notifySurfaces()
     }
 }

@@ -15,7 +15,9 @@ enum class ScreenOnDetectionMode {
 enum class AppThemeMode {
     SYSTEM,
     DARK,
-    LIGHT
+    LIGHT,
+    /** Material You wallpaper colors (Android 12+); follows the system dark/light setting. */
+    DYNAMIC
 }
 
 data class AlarmSettings(
