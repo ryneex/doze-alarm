@@ -1,0 +1,23 @@
+<!-- Dozing moon: indigo crescent with amber "Zz" resting in its hollow.
+     Everything sits inside the 66dp adaptive-icon safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#818CF8"
+        android:pathData="M48.04,38 A22,22 0 0,0 30.98,73.95 A22,22 0 0,0 69.57,64.31 A17,17 0 0,1 45.85,61.77 A17,17 0 0,1 48.04,38 Z" />
+    <path
+        android:pathData="M60,40 H70 L60,50 H70"
+        android:strokeWidth="3.4"
+        android:strokeColor="#F59E0B"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M70,30.5 H76 L70,36.5 H76"
+        android:strokeWidth="2.6"
+        android:strokeColor="#F59E0B"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
