@@ -50,100 +50,328 @@
 }
 </script>
 <style>
-:root{--bg:#0F0D2E;--card:#1E1B4B;--line:#312E81;--text:#EEF2FF;--muted:#A5B4FC;--indigo:#818CF8;--amber:#F59E0B}
+:root{
+  --night:#0A0920;--night-2:#110F33;--card:rgba(30,27,75,.55);--card-solid:#18164A;
+  --line:rgba(129,140,248,.18);--line-strong:rgba(129,140,248,.35);
+  --text:#EEF2FF;--muted:#A9B1E8;--soft:#7C84C4;
+  --indigo:#818CF8;--indigo-2:#6366F1;--amber:#F59E0B;--amber-2:#FBBF24;--dawn:#FDBA74;
+  --radius:22px;
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:17px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif}
-a{color:var(--indigo)}
-.wrap{max-width:1040px;margin:0 auto;padding:0 24px}
-header{padding:72px 0 40px;text-align:center}
-header svg{width:96px;height:96px}
-h1{font-size:clamp(34px,6vw,56px);line-height:1.1;margin:20px 0 12px}
-.tag{font-size:clamp(18px,2.6vw,22px);color:var(--muted);margin:0 auto 28px;max-width:640px}
-.btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
-.btn{display:inline-block;padding:12px 22px;border-radius:999px;font-weight:600;text-decoration:none}
-.primary{background:var(--amber);color:#1A1200}
-.ghost{border:1px solid var(--line);color:var(--text)}
-.facts{color:var(--muted);font-size:14px;margin-top:18px}
-.shots{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;padding:24px 0 8px}
-.shots img{width:200px;max-width:44vw;border-radius:22px;border:1px solid var(--line)}
-section{padding:40px 0}
-h2{font-size:28px;margin:0 0 20px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 22px}
-.card h3{margin:0 0 6px;font-size:18px}
-.card p{margin:0;color:var(--muted)}
-.num{color:var(--amber);font-weight:700}
-ul.feat{columns:2 280px;padding-left:20px;color:var(--muted)}
-ul.feat li{margin-bottom:6px;break-inside:avoid}
-details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin-bottom:10px}
-summary{cursor:pointer;font-weight:600}
-details p{color:var(--muted);margin:10px 0 0}
-footer{padding:40px 0 60px;color:var(--muted);font-size:14px;text-align:center}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--night);color:var(--text);
+  font:17px/1.65 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;
+  -webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit}
+img{display:block;max-width:100%;height:auto}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+
+/* Night sky: two layers of tiny stars over a deep gradient */
+.sky{position:relative;isolation:isolate;
+  background:
+    radial-gradient(1200px 600px at 80% -10%,rgba(99,102,241,.35),transparent 60%),
+    radial-gradient(900px 500px at -10% 20%,rgba(76,29,149,.35),transparent 60%),
+    linear-gradient(180deg,var(--night) 0%,var(--night-2) 100%)}
+.sky::before,.sky::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background-image:
+    radial-gradient(1.2px 1.2px at 12% 18%,#fff 50%,transparent 51%),
+    radial-gradient(1px 1px at 28% 72%,#fff 50%,transparent 51%),
+    radial-gradient(1.4px 1.4px at 44% 12%,#fff 50%,transparent 51%),
+    radial-gradient(1px 1px at 63% 38%,#fff 50%,transparent 51%),
+    radial-gradient(1.2px 1.2px at 78% 64%,#fff 50%,transparent 51%),
+    radial-gradient(1px 1px at 91% 22%,#fff 50%,transparent 51%),
+    radial-gradient(1px 1px at 7% 88%,#fff 50%,transparent 51%),
+    radial-gradient(1.3px 1.3px at 55% 90%,#fff 50%,transparent 51%);
+  opacity:.55}
+.sky::after{background-size:520px 420px;opacity:.35;animation:twinkle 6s ease-in-out infinite alternate}
+@keyframes twinkle{from{opacity:.15}to{opacity:.45}}
+
+/* Nav */
+nav{display:flex;align-items:center;justify-content:space-between;padding:22px 0}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;text-decoration:none;letter-spacing:-.01em}
+.brand svg{width:34px;height:34px}
+.navlinks{display:flex;align-items:center;gap:28px;font-size:15px}
+.navlinks a{text-decoration:none;color:var(--muted);transition:color .2s}
+.navlinks a:hover{color:var(--text)}
+.navlinks .gh{color:var(--text);border:1px solid var(--line-strong);padding:8px 16px;border-radius:999px}
+@media (max-width:720px){.navlinks a:not(.gh){display:none}}
+
+/* Hero */
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center;padding:48px 0 96px}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;letter-spacing:.04em;
+  color:var(--indigo);background:rgba(99,102,241,.12);border:1px solid var(--line);padding:6px 12px;border-radius:999px}
+.eyebrow i{width:6px;height:6px;border-radius:50%;background:var(--amber);box-shadow:0 0 10px var(--amber)}
+h1{font-size:clamp(40px,5.4vw,64px);line-height:1.02;letter-spacing:-.035em;margin:20px 0 20px;font-weight:800}
+h1 .warm{background:linear-gradient(90deg,var(--amber-2),var(--dawn));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:clamp(18px,2.1vw,21px);color:var(--muted);max-width:540px;margin:0 0 32px}
+.btns{display:flex;gap:12px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:14px 24px;border-radius:999px;font-weight:650;font-size:16px;text-decoration:none;transition:transform .15s,box-shadow .2s,background .2s}
+.btn svg{width:18px;height:18px}
+.btn-primary{background:linear-gradient(180deg,#FBBF24,#F59E0B);color:#1A1200;box-shadow:0 10px 30px -10px rgba(245,158,11,.7)}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 14px 34px -10px rgba(245,158,11,.85)}
+.btn-ghost{background:rgba(255,255,255,.04);border:1px solid var(--line-strong);color:var(--text)}
+.btn-ghost:hover{background:rgba(255,255,255,.08)}
+.chips{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:28px;font-size:14px;color:var(--soft)}
+.chips span{display:inline-flex;align-items:center;gap:7px}
+.chips svg{width:15px;height:15px;color:var(--indigo)}
+
+/* Phone */
+.phone-stage{position:relative;display:flex;justify-content:center}
+.phone-stage::before{content:"";position:absolute;width:78%;aspect-ratio:1;border-radius:50%;bottom:4%;
+  background:radial-gradient(circle,rgba(245,158,11,.45),rgba(245,158,11,0) 65%);filter:blur(10px);z-index:0}
+.phone{position:relative;z-index:1;width:min(300px,72vw);padding:10px;border-radius:44px;
+  background:linear-gradient(160deg,#2A2766,#121033);border:1px solid var(--line-strong);
+  box-shadow:0 40px 80px -30px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.08)}
+.phone img{border-radius:34px}
+.float{position:absolute;z-index:2;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:16px;
+  background:rgba(24,22,74,.85);border:1px solid var(--line-strong);backdrop-filter:blur(8px);font-size:14px;font-weight:600;
+  box-shadow:0 16px 30px -16px rgba(0,0,0,.8);animation:bob 5s ease-in-out infinite}
+.float{text-align:left}
+.float small{display:block;font-weight:500;color:var(--muted);font-size:12px}
+.float .dot{width:30px;height:30px;border-radius:10px;display:grid;place-items:center}
+.float .dot svg{width:16px;height:16px}
+.f1{top:18%;left:-4%}
+.f2{bottom:5%;right:-8%;animation-delay:-2.5s}
+@keyframes bob{50%{transform:translateY(-8px)}}
+@media (max-width:900px){
+  .hero{grid-template-columns:1fr;text-align:center;padding-bottom:72px}
+  .lead{margin-left:auto;margin-right:auto}.btns,.chips{justify-content:center}
+  .f1{left:0}.f2{right:0}
+}
+
+/* Sections */
+section{padding:96px 0}
+.kicker{font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--amber)}
+h2{font-size:clamp(30px,4vw,44px);line-height:1.1;letter-spacing:-.025em;margin:12px 0 16px;font-weight:800}
+.sub{color:var(--muted);max-width:620px;margin:0 0 48px;font-size:18px}
+.center{text-align:center}.center .sub{margin-left:auto;margin-right:auto}
+
+/* Steps */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;position:relative}
+.steps::before{content:"";position:absolute;top:38px;left:16%;right:16%;height:2px;
+  background:linear-gradient(90deg,var(--indigo-2),var(--amber));opacity:.5}
+.step{position:relative;text-align:center;padding:0 12px}
+.step .orb{width:76px;height:76px;margin:0 auto 20px;border-radius:50%;display:grid;place-items:center;
+  background:var(--card-solid);border:1px solid var(--line-strong);box-shadow:0 0 0 8px var(--night-2)}
+.step .orb svg{width:30px;height:30px}
+.step h3{margin:0 0 8px;font-size:20px;letter-spacing:-.01em}
+.step p{margin:0;color:var(--muted);font-size:16px}
+@media (max-width:760px){.steps{grid-template-columns:1fr;gap:36px}.steps::before{display:none}}
+
+/* Gallery */
+.gallery{display:flex;justify-content:center;align-items:flex-end;gap:22px;flex-wrap:wrap}
+.gallery figure{margin:0;width:220px;max-width:42vw;text-align:center}
+.gallery figure:nth-child(even){transform:translateY(-28px)}
+.gallery img{padding:7px;border-radius:30px;background:linear-gradient(160deg,#2A2766,#121033);border:1px solid var(--line-strong);box-shadow:0 30px 60px -30px rgba(0,0,0,.9)}
+.gallery figcaption{margin-top:14px;font-size:14px;color:var(--soft)}
+@media (max-width:760px){.gallery{gap:14px}.gallery figure{width:calc(50% - 7px);max-width:none}.gallery figure:nth-child(even){transform:none}}
+
+/* Features */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+@media (max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:600px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px;
+  transition:border-color .2s,transform .2s}
+.card:hover{border-color:var(--line-strong);transform:translateY(-2px)}
+.card .ic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;margin-bottom:16px;
+  background:rgba(99,102,241,.14);color:var(--indigo)}
+.card .ic.warm{background:rgba(245,158,11,.14);color:var(--amber)}
+.card .ic svg{width:22px;height:22px}
+.card h3{margin:0 0 6px;font-size:18px;letter-spacing:-.01em}
+.card p{margin:0;color:var(--muted);font-size:15.5px}
+
+/* Privacy stats */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.stat{padding:34px 28px;border-radius:var(--radius);background:linear-gradient(180deg,rgba(99,102,241,.16),rgba(99,102,241,.04));border:1px solid var(--line)}
+.stat b{display:block;font-size:clamp(40px,5vw,56px);line-height:1;letter-spacing:-.03em;font-weight:800;
+  background:linear-gradient(180deg,#fff,#C7D2FE);-webkit-background-clip:text;background-clip:text;color:transparent}
+.stat span{display:block;margin-top:10px;font-weight:650}
+.stat p{margin:6px 0 0;color:var(--muted);font-size:15px}
+@media (max-width:760px){.stats{grid-template-columns:1fr}}
+
+/* FAQ */
+.faq{max-width:780px;margin:0 auto}
+details{border-bottom:1px solid var(--line);padding:6px 0}
+summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;
+  padding:18px 4px;font-weight:650;font-size:18px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";flex:none;width:12px;height:12px;border-right:2px solid var(--indigo);border-bottom:2px solid var(--indigo);
+  transform:rotate(45deg) translateY(-3px);transition:transform .2s}
+details[open] summary::after{transform:rotate(-135deg) translateY(-3px)}
+details p{margin:0 4px 20px;color:var(--muted)}
+details a{color:var(--indigo)}
+
+/* Dawn finale */
+.dawn{position:relative;overflow:hidden;text-align:center;padding:120px 0 80px;
+  background:linear-gradient(180deg,var(--night-2) 0%,#2B1B5A 45%,#7A3B53 80%,#C2643A 100%)}
+.dawn::before{content:"";position:absolute;left:50%;bottom:-420px;transform:translateX(-50%);width:760px;height:620px;border-radius:50%;
+  background:radial-gradient(circle,#FDE68A 0%,#F59E0B 35%,rgba(245,158,11,0) 70%);opacity:.7}
+.dawn .wrap{position:relative}
+.dawn h2{font-size:clamp(34px,5vw,56px)}
+.dawn .sub{color:#F3E8FF;margin:0 auto 36px}
+footer{position:relative;margin-top:96px;padding-top:24px;border-top:1px solid rgba(255,237,213,.25);font-size:14px;color:#FFF7ED;text-shadow:0 1px 8px rgba(60,20,10,.6);display:flex;justify-content:center;gap:22px;flex-wrap:wrap}
+footer a{text-decoration:none;opacity:.9}footer a:hover{opacity:1;text-decoration:underline}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
-<div class="wrap">
-<header>
-  <svg viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="24" fill="#1E1B4B" stroke="#4F46E5" stroke-width="2"/><path d="M48.04,38 A22,22 0 0,0 30.98,73.95 A22,22 0 0,0 69.57,64.31 A17,17 0 0,1 45.85,61.77 A17,17 0 0,1 48.04,38 Z" fill="#818CF8"/><path d="M60,40 H70 L60,50 H70" fill="none" stroke="#F59E0B" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M70,30.5 H76 L70,36.5 H76" fill="none" stroke="#F59E0B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-  <h1>Fell asleep on your phone?<br>Your alarm sets itself.</h1>
-  <p class="tag">DozeAlarm notices when you doze off scrolling or watching videos at night, then sets your morning alarm, counted from when you actually fell asleep.</p>
-  <div class="btns">
-    <a class="btn primary" href="https://github.com/ryneex/doze-alarm/releases/latest">Download the APK</a>
-    <a class="btn ghost" href="https://github.com/ryneex/doze-alarm">View on GitHub</a>
-  </div>
-  <p class="facts">Free and open source · Android 8.0+ · About 1.2 MB · No internet permission</p>
-</header>
 
-<div class="shots">
-  <img src="screenshots/home-light.png" alt="DozeAlarm home screen in light mode" loading="lazy">
-  <img src="screenshots/home-dark.png" alt="DozeAlarm home screen in dark mode" loading="lazy">
-  <img src="screenshots/settings-dark.png" alt="Video detection and alarm sound settings" loading="lazy">
-  <img src="screenshots/alarm-dark.png" alt="Alarm screen: swipe right to dismiss, left to snooze" loading="lazy">
+<div class="sky">
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="#top" aria-label="DozeAlarm home">
+        <svg viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="26" fill="#1E1B4B" stroke="#4F46E5" stroke-width="3"/><path d="M48.04,38 A22,22 0 0,0 30.98,73.95 A22,22 0 0,0 69.57,64.31 A17,17 0 0,1 45.85,61.77 A17,17 0 0,1 48.04,38 Z" fill="#818CF8"/><path d="M60,40 H70 L60,50 H70" fill="none" stroke="#F59E0B" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M70,30.5 H76 L70,36.5 H76" fill="none" stroke="#F59E0B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        DozeAlarm
+      </a>
+      <div class="navlinks">
+        <a href="#how">How it works</a>
+        <a href="#features">Features</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#faq">FAQ</a>
+        <a class="gh" href="https://github.com/ryneex/doze-alarm">GitHub</a>
+      </div>
+    </nav>
+
+    <header class="hero" id="top">
+      <div>
+        <span class="eyebrow"><i></i>Free and open source for Android</span>
+        <h1>Fell asleep on your phone?<br><span class="warm">Your alarm sets itself.</span></h1>
+        <p class="lead">DozeAlarm notices when you doze off scrolling or watching videos at night, pauses the video, and sets your morning alarm from the moment you actually fell asleep.</p>
+        <div class="btns">
+          <a class="btn btn-primary" href="https://github.com/ryneex/doze-alarm/releases/latest">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+            Download the APK
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/ryneex/doze-alarm">View source</a>
+        </div>
+        <div class="chips">
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10"/></svg>No internet permission</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10"/></svg>About 1.2 MB</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10"/></svg>Android 8.0+</span>
+        </div>
+      </div>
+      <div class="phone-stage">
+        <div class="float f1">
+          <span class="dot" style="background:rgba(99,102,241,.2);color:#A5B4FC"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg></span>
+          <span>Video paused<small>No touches for 20 min</small></span>
+        </div>
+        <div class="phone"><img src="screenshots/alarm-dark.png" alt="DozeAlarm alarm screen: swipe right to dismiss, left to snooze" width="1080" height="2460"></div>
+        <div class="float f2">
+          <span class="dot" style="background:rgba(245,158,11,.18);color:#FBBF24"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 10v3l2 2M5 4L3 6M19 4l2 2"/></svg></span>
+          <span>Alarm set for 9:12 AM<small>7h after you dozed off</small></span>
+        </div>
+      </div>
+    </header>
+  </div>
 </div>
 
-<section>
-  <h2>How it works</h2>
-  <div class="grid">
-    <div class="card"><h3><span class="num">1</span> Pick a night window</h3><p>Choose the hours you might fall asleep (say 11 PM to 4 AM) and how much sleep you want.</p></div>
-    <div class="card"><h3><span class="num">2</span> Doze off as usual</h3><p>When the screen stays off, or a video keeps playing with no touches, DozeAlarm decides you're asleep.</p></div>
-    <div class="card"><h3><span class="num">3</span> Wake up on time</h3><p>It pauses the video, locks the screen and sets an exact alarm. Swipe right to dismiss, left to snooze.</p></div>
+<main>
+<section id="how" style="background:var(--night-2)">
+  <div class="wrap center">
+    <div class="kicker">How it works</div>
+    <h2>No alarm to plan before bed</h2>
+    <p class="sub">Set it up once. On the nights you drift off with your phone in hand, DozeAlarm takes care of the rest.</p>
+    <div class="steps">
+      <div class="step">
+        <div class="orb"><svg viewBox="0 0 24 24" fill="none" stroke="#A5B4FC" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></div>
+        <h3>Pick your night window</h3>
+        <p>Choose the hours you might fall asleep, say 11 PM to 4 AM, and how much sleep you want.</p>
+      </div>
+      <div class="step">
+        <div class="orb"><svg viewBox="0 0 24 24" fill="none" stroke="#C4B5FD" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11c3 3.5 6 5 9 5s6-1.5 9-5"/><path d="M7 15l-1.5 2.5M12 16.5V19M17 15l1.5 2.5"/></svg></div>
+        <h3>Doze off as usual</h3>
+        <p>When the screen stays off, or a video plays with no touches, it knows you're asleep.</p>
+      </div>
+      <div class="step">
+        <div class="orb"><svg viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></div>
+        <h3>Wake up on time</h3>
+        <p>The video pauses, the screen locks and an exact alarm is set. Swipe to dismiss or snooze.</p>
+      </div>
+    </div>
   </div>
 </section>
 
-<section>
-  <h2>Features</h2>
-  <ul class="feat">
-    <li>Works even when a video app keeps the screen on (touch and optional motion detection)</li>
-    <li>Checking the time at night never resets anything</li>
-    <li>Fixed hours or 90-minute sleep cycles, plus an optional latest wake-up time</li>
-    <li>Draggable 24-hour timeline and a preview of tonight's wake-up</li>
-    <li>Custom ringtone, gentle fade-in, vibration and snooze length</li>
-    <li>Last-night summary with a 7-night chart, stored on your phone</li>
-    <li>Quick Settings tile and home-screen widget</li>
-    <li>Light, dark and Material You themes</li>
-    <li>Permissions checklist that handles Xiaomi, MIUI and HyperOS quirks</li>
-  </ul>
-</section>
-
-<section>
-  <h2>Private by design</h2>
-  <div class="grid">
-    <div class="card"><h3>No internet</h3><p>The app has no internet permission, so it can't send anything anywhere. No analytics, no account.</p></div>
-    <div class="card"><h3>Can't read your screen</h3><p>The optional Accessibility service only sees that you touched the screen, never what's on it.</p></div>
-    <div class="card"><h3>Easy on the battery</h3><p>It listens to system screen events. Sensors only run in your night window while the screen is on.</p></div>
+<section style="background:linear-gradient(180deg,var(--night-2),var(--night))">
+  <div class="wrap center">
+    <div class="kicker">The app</div>
+    <h2>Calm at night, warm in the morning</h2>
+    <p class="sub">Indigo for the hours you're winding down, amber for the moment you wake up.</p>
+    <div class="gallery">
+      <figure><img src="screenshots/home-light.png" alt="Home screen in light mode" loading="lazy" width="1080" height="2460"><figcaption>Home, light</figcaption></figure>
+      <figure><img src="screenshots/home-dark.png" alt="Home screen in dark mode" loading="lazy" width="1080" height="2460"><figcaption>Home, dark</figcaption></figure>
+      <figure><img src="screenshots/settings-dark.png" alt="Video detection and alarm sound settings" loading="lazy" width="1080" height="2460"><figcaption>Video and sound settings</figcaption></figure>
+      <figure><img src="screenshots/alarm-dark.png" alt="Alarm screen with swipe control" loading="lazy" width="1080" height="2460"><figcaption>Alarm screen</figcaption></figure>
+    </div>
   </div>
 </section>
 
-<section>
-  <h2>Questions</h2>
-  <details><summary>How do I get an alarm set automatically if I fall asleep watching YouTube, Netflix or TikTok?</summary><p>Turn on DozeAlarm and pick your night window. If you stop using your phone during that window, it sets an alarm for the amount of sleep you chose, counted from when you dozed off. If a video is still playing, it can also pause it and lock the screen.</p></details>
-  <details><summary>Do I still need to set an alarm before bed?</summary><p>No. Regular alarm clocks, bedtime modes and most sleep trackers are built around a bedtime you plan. DozeAlarm is for the nights you didn't plan to fall asleep.</p></details>
-  <details><summary>Will checking the time at night cancel my alarm?</summary><p>No. Only staying unlocked and active for 3+ minutes asks if you're awake, and you choose to reset, extend or keep the alarm.</p></details>
-  <details><summary>Does it work on Xiaomi, Samsung and OnePlus phones?</summary><p>Yes, once background restrictions are lifted. The Permissions card in the app shows what's missing and opens the right settings page.</p></details>
-  <details><summary>Where do I get it?</summary><p>Download the APK from <a href="https://github.com/ryneex/doze-alarm/releases/latest">GitHub Releases</a>, or add the repository to Obtainium for automatic updates.</p></details>
+<section id="features">
+  <div class="wrap">
+    <div class="kicker">Features</div>
+    <h2>Everything a sleepy you needs</h2>
+    <p class="sub">Small, quiet and thoughtful, from the first night to the hundredth.</p>
+    <div class="grid">
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M10 9l4 2-4 2z"/><path d="M8 21h8"/></svg></div><h3>Works with videos</h3><p>Catches you even when YouTube, Netflix or TikTok keep the screen on, using touches and optional motion.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><h3>Peek without worry</h3><p>Checking the time at 3 AM never resets anything. Stay up a few minutes and you choose what happens.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></div><h3>Hours or sleep cycles</h3><p>Wake after a fixed amount of sleep or at the end of a 90-minute cycle, with an optional latest time.</p></div>
+      <div class="card"><div class="ic warm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18V6"/><path d="M3 12h18"/><circle cx="8" cy="12" r="2.2"/><circle cx="15" cy="12" r="2.2"/></svg></div><h3>Draggable timeline</h3><p>See your night window on a 24-hour bar and drag its ends. Tonight's wake-up time updates live.</p></div>
+      <div class="card"><div class="ic warm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg></div><h3>Gentle wake-up</h3><p>Your own ringtone, a 20-second fade-in, vibration and a one-swipe snooze or dismiss.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V12M10 20V8M15 20v-6M20 20V5"/></svg></div><h3>Last night at a glance</h3><p>When you fell asleep, when you woke and how long you slept, with a 7-night chart.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></div><h3>Tile and widget</h3><p>Turn monitoring on or off from Quick Settings or your home screen without opening the app.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></div><h3>Light, dark or Material You</h3><p>Follows your system, or picks up your wallpaper colours on Android 12 and newer.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg></div><h3>Setup that just works</h3><p>A short walkthrough and a permissions checklist that handles Xiaomi, MIUI and HyperOS quirks.</p></div>
+    </div>
+  </div>
 </section>
 
-<footer>DozeAlarm is open source under the <a href="https://github.com/ryneex/doze-alarm/blob/main/LICENSE">MIT License</a>.</footer>
+<section id="privacy" style="background:var(--night-2)">
+  <div class="wrap">
+    <div class="kicker">Privacy</div>
+    <h2>Private by design, not by promise</h2>
+    <p class="sub">DozeAlarm runs entirely on your phone. There's nothing to sign up for and nowhere for your data to go.</p>
+    <div class="stats">
+      <div class="stat"><b>0</b><span>Internet permissions</span><p>It can't send anything anywhere. No analytics, no ads, no account.</p></div>
+      <div class="stat"><b>0</b><span>Screen content read</span><p>The optional Accessibility service only knows that you touched the screen, never what's on it.</p></div>
+      <div class="stat"><b>1.2 MB</b><span>Tiny and open</span><p>Light on storage and battery, with every line of code public under the MIT license.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <div class="center"><div class="kicker">FAQ</div><h2>Questions, answered</h2></div>
+    <div class="faq">
+      <details><summary>How do I get an alarm set automatically if I fall asleep watching YouTube, Netflix or TikTok?</summary><p>Turn on DozeAlarm and pick your night window. If you stop using your phone during that window, it sets an alarm for the amount of sleep you chose, counted from when you dozed off. If a video is still playing, it can also pause it and lock the screen.</p></details>
+      <details><summary>Do I still need to set an alarm before bed?</summary><p>No. Regular alarm clocks, bedtime modes and most sleep trackers are built around a bedtime you plan. DozeAlarm is for the nights you didn't plan to fall asleep.</p></details>
+      <details><summary>Will checking the time at night cancel my alarm?</summary><p>No. Glancing at the lock screen doesn't count. Only staying unlocked and active for 3+ minutes asks if you're awake, and you choose to reset, extend or keep the alarm.</p></details>
+      <details><summary>Why does it ask for Accessibility permission?</summary><p>Only to notice touches while a video keeps the screen on, and to lock the screen. It's set up so it can't read what's on your screen, and it's optional: screen-off detection works without it.</p></details>
+      <details><summary>Does it work on Xiaomi, Samsung and OnePlus phones?</summary><p>Yes, once background restrictions are lifted. The Permissions card in the app shows what's missing and opens the right settings page.</p></details>
+      <details><summary>Where do I get it?</summary><p>Download the APK from <a href="https://github.com/ryneex/doze-alarm/releases/latest">GitHub Releases</a>, or add the repository to Obtainium for automatic updates.</p></details>
+    </div>
+  </div>
+</section>
+</main>
+
+<div class="dawn">
+  <div class="wrap">
+    <h2>Fall asleep whenever.<br>Wake up on time.</h2>
+    <p class="sub">Free, offline and open source. Install it once and stop worrying about the nights you drift off.</p>
+    <div class="btns" style="justify-content:center">
+      <a class="btn btn-primary" href="https://github.com/ryneex/doze-alarm/releases/latest">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+        Download the APK
+      </a>
+      <a class="btn btn-ghost" href="https://github.com/ryneex/doze-alarm" style="background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.35)">Star on GitHub</a>
+    </div>
+    <footer>
+      <span>DozeAlarm · MIT License</span>
+      <a href="https://github.com/ryneex/doze-alarm">Source code</a>
+      <a href="https://github.com/ryneex/doze-alarm/releases">Releases</a>
+      <a href="https://github.com/ryneex/doze-alarm/issues">Report an issue</a>
+    </footer>
+  </div>
 </div>
+
 </body>
 </html>
