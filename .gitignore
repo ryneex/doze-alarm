@@ -9,3 +9,8 @@
 .externalNativeBuild
 .cxx
 .kotlin/
+
+# Signing keys and their secrets must never be committed
+*.jks
+*.keystore
+keystore.properties

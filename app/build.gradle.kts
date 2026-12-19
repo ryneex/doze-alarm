@@ -4,6 +4,11 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// Release signing key, supplied through environment variables (GitHub secrets in CI).
+// Without them, release builds fall back to the debug key so local builds still work,
+// but CI refuses to publish a tagged release in that case (see .github/workflows/android.yml).
+val releaseKeystore = System.getenv("DOZE_KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
+
 android {
     namespace = "com.dozealarm"
     compileSdk = 35
@@ -18,11 +23,22 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = System.getenv("DOZE_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("DOZE_KEY_ALIAS")
+                keyPassword = System.getenv("DOZE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
