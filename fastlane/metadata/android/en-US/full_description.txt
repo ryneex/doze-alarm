@@ -24,5 +24,5 @@
 <ul>
 <li>No internet permission, no analytics, no account</li>
 <li>The optional Accessibility service can't read screen content; it's only used to detect touches and lock the screen</li>
-<li>About 1.2 MB, open source under the MIT license</li>
+<li>Under 2 MB, open source under the MIT license</li>
 </ul>

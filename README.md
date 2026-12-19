@@ -1,6 +1,6 @@
 # DozeAlarm
 
-**A ~1.2 MB, 100% offline Android app that automatically sets your morning alarm when you accidentally fall asleep using your phone at night.**
+**A tiny (under 2 MB), 100% offline Android app that automatically sets your morning alarm when you accidentally fall asleep using your phone at night.**
 
 ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF?logo=kotlin&logoColor=white)
@@ -93,7 +93,7 @@ Yes, once background restrictions are lifted. The **Permissions** card at the to
 ## Installation
 
 ### Download APK (Recommended)
-1. Download the latest `DozeAlarm-vX.Y.Z.apk` (~1.2 MB) from the **Releases** tab (or track updates automatically with **Obtainium**).
+1. Download the latest `DozeAlarm-vX.Y.Z.apk` (under 2 MB) from the **Releases** tab (or track updates automatically with **Obtainium**).
 2. Install on Android 8.0+ (API 26+).
 3. Open **DozeAlarm** and grant **Notifications**, **Exact Alarms**, and (for video detection / auto-lock) **Accessibility**.
 4. *(MIUI / HyperOS / aggressive OEMs)*: Open the **Permissions** card at the top of the app and allow **No restrictions** (battery), **Autostart**, **Lock screen notifications**, and **Floating notifications**.
