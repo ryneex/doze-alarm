@@ -1,0 +1,7 @@
+- Redesigned app with a calm indigo theme and a new icon
+- New alarm screen: big clock, swipe right to dismiss or left to snooze
+- First-run setup, tonight's wake-up preview and a draggable timeline
+- Last-night card with a 7-night sleep chart
+- Quick Settings tile and home-screen widget
+- Material You theme and 12/24-hour time
+- Releases now use a permanent signing key: uninstall older versions once before installing
