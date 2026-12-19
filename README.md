@@ -93,7 +93,7 @@ Yes, once background restrictions are lifted. The **Permissions** card at the to
 ## Installation
 
 ### Download APK (Recommended)
-1. Download the latest `app-release.apk` (~1.2 MB) from the **Releases** tab (or track updates automatically with **Obtainium**).
+1. Download the latest `DozeAlarm-vX.Y.Z.apk` (~1.2 MB) from the **Releases** tab (or track updates automatically with **Obtainium**).
 2. Install on Android 8.0+ (API 26+).
 3. Open **DozeAlarm** and grant **Notifications**, **Exact Alarms**, and (for video detection / auto-lock) **Accessibility**.
 4. *(MIUI / HyperOS / aggressive OEMs)*: Open the **Permissions** card at the top of the app and allow **No restrictions** (battery), **Autostart**, **Lock screen notifications**, and **Floating notifications**.
