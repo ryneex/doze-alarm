@@ -4,8 +4,16 @@ on:
   push:
     branches: [ main ]
     tags: [ 'v*' ]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
   pull_request:
     branches: [ main ]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
 
 permissions:
   contents: write
@@ -31,13 +39,8 @@ jobs:
         run: ./gradlew testDebugUnitTest --no-daemon
 
       - name: Build R8-optimized Release APK
+        if: startsWith(github.ref, 'refs/tags/v')
         run: ./gradlew assembleRelease --no-daemon
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: DozeAlarm-release-apk
-          path: app/build/outputs/apk/release/app-release.apk
 
       - name: Create GitHub Release on tag
         if: startsWith(github.ref, 'refs/tags/v')
