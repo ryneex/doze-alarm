@@ -1,9 +1,7 @@
 package com.dozealarm
 
 import android.Manifest
-import android.app.NotificationManager
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
@@ -15,7 +13,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.dozealarm.alarm.AlarmScheduler
@@ -23,10 +20,11 @@ import com.dozealarm.alarm.NotificationHelper
 import com.dozealarm.data.SettingsRepository
 import com.dozealarm.domain.AlarmRuntimeState
 import com.dozealarm.domain.AlarmSettings
-import com.dozealarm.service.DozeAccessibilityService
 import com.dozealarm.service.NightMonitorService
 import com.dozealarm.ui.DozeAlarmScreen
 import com.dozealarm.ui.theme.DozeAlarmTheme
+import com.dozealarm.util.PermissionChecker
+import com.dozealarm.util.PermissionSnapshot
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -34,10 +32,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var repository: SettingsRepository
     private lateinit var scheduler: AlarmScheduler
 
-    private var needsNotificationPermission by mutableStateOf(false)
-    private var needsExactAlarmPermission by mutableStateOf(false)
-    private var needsFullScreenIntentPermission by mutableStateOf(false)
-    private var isAccessibilityEnabled by mutableStateOf(false)
+    private var permissions by mutableStateOf(PermissionSnapshot())
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -102,10 +97,7 @@ class MainActivity : ComponentActivity() {
                 DozeAlarmScreen(
                     settings = settings,
                     runtimeState = runtimeState,
-                    needsNotificationPermission = needsNotificationPermission,
-                    needsExactAlarmPermission = needsExactAlarmPermission,
-                    needsFullScreenIntentPermission = needsFullScreenIntentPermission,
-                    isAccessibilityEnabled = isAccessibilityEnabled,
+                    permissions = permissions,
                     onRequestNotificationPermission = {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -131,6 +123,9 @@ class MainActivity : ComponentActivity() {
                     },
                     onOpenAccessibilitySettings = {
                         startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    },
+                    onOpenMiuiPermissions = {
+                        startActivity(PermissionChecker.createMiuiOtherPermissionsIntent(this))
                     },
                     onOpenAppInfo = {
                         startActivity(
@@ -195,20 +190,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshPermissions() {
-        needsNotificationPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) != PackageManager.PERMISSION_GRANTED
-        } else {
-            false
-        }
-        needsExactAlarmPermission = !scheduler.canScheduleExactAlarms()
-        needsFullScreenIntentPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            !getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
-        } else {
-            false
-        }
-        isAccessibilityEnabled = DozeAccessibilityService.isEnabled()
+        permissions = PermissionChecker.check(this, scheduler)
     }
 }

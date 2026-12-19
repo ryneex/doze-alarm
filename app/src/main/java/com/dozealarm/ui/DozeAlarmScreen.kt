@@ -77,6 +77,7 @@ import com.dozealarm.domain.MonitorStatusHolder
 import com.dozealarm.domain.ScreenOnDetectionMode
 import com.dozealarm.domain.SleepWindowCalculator
 import com.dozealarm.domain.WakeMode
+import com.dozealarm.util.PermissionSnapshot
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalTime
@@ -95,14 +96,12 @@ private enum class ActiveTimePicker {
 fun DozeAlarmScreen(
     settings: AlarmSettings,
     runtimeState: AlarmRuntimeState,
-    needsNotificationPermission: Boolean,
-    needsExactAlarmPermission: Boolean,
-    needsFullScreenIntentPermission: Boolean,
-    isAccessibilityEnabled: Boolean,
+    permissions: PermissionSnapshot,
     onRequestNotificationPermission: () -> Unit,
     onRequestExactAlarmPermission: () -> Unit,
     onRequestFullScreenIntentPermission: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
+    onOpenMiuiPermissions: () -> Unit,
     onOpenAppInfo: () -> Unit,
     onPickAlarmSound: (String?) -> Unit,
     onTestAlarm: () -> Unit,
@@ -124,8 +123,6 @@ fun DozeAlarmScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
-        val needsAccessibilityPermission = settings.screenOnDetectionEnabled && !isAccessibilityEnabled
-
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -197,20 +194,17 @@ fun DozeAlarmScreen(
             }
             }
 
-            // Permission prompts if needed (including Accessibility & Full-Screen Alarms)
-            if (needsNotificationPermission || needsExactAlarmPermission || needsFullScreenIntentPermission || needsAccessibilityPermission) {
-                item(key = "permissions") {
-                    PermissionCard(
-                        needsNotificationPermission = needsNotificationPermission,
-                        needsExactAlarmPermission = needsExactAlarmPermission,
-                        needsFullScreenIntentPermission = needsFullScreenIntentPermission,
-                        needsAccessibilityPermission = needsAccessibilityPermission,
-                        onRequestNotificationPermission = onRequestNotificationPermission,
-                        onRequestExactAlarmPermission = onRequestExactAlarmPermission,
-                        onRequestFullScreenIntentPermission = onRequestFullScreenIntentPermission,
-                        onOpenAccessibilitySettings = onOpenAccessibilitySettings
-                    )
-                }
+            // Top Permissions & Readiness checklist (always visible at top; collapses cleanly when all granted)
+            item(key = "permissions") {
+                PermissionsStatusCard(
+                    permissions = permissions,
+                    screenOnEnabled = settings.screenOnDetectionEnabled,
+                    onRequestNotificationPermission = onRequestNotificationPermission,
+                    onRequestExactAlarmPermission = onRequestExactAlarmPermission,
+                    onRequestFullScreenIntentPermission = onRequestFullScreenIntentPermission,
+                    onOpenAccessibilitySettings = onOpenAccessibilitySettings,
+                    onOpenMiuiPermissions = onOpenMiuiPermissions
+                )
             }
 
             // Atmospheric hero status / scheduled alarm card
@@ -441,7 +435,7 @@ fun DozeAlarmScreen(
                 }
 
                 if (settings.screenOnDetectionEnabled) {
-                    if (!isAccessibilityEnabled) {
+                    if (!permissions.accessibilityGranted) {
                         Spacer(modifier = Modifier.height(12.dp))
                         Surface(
                             shape = RoundedCornerShape(12.dp),
@@ -1123,77 +1117,208 @@ private fun NightWindowTimelineBar(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+private data class PermissionItemUi(
+    val title: String,
+    val granted: Boolean,
+    val impactIfMissing: String,
+    val actionLabel: String,
+    val onFix: () -> Unit
+)
+
 @Composable
-private fun PermissionCard(
-    needsNotificationPermission: Boolean,
-    needsExactAlarmPermission: Boolean,
-    needsFullScreenIntentPermission: Boolean,
-    needsAccessibilityPermission: Boolean,
+private fun PermissionsStatusCard(
+    permissions: PermissionSnapshot,
+    screenOnEnabled: Boolean,
     onRequestNotificationPermission: () -> Unit,
     onRequestExactAlarmPermission: () -> Unit,
     onRequestFullScreenIntentPermission: () -> Unit,
-    onOpenAccessibilitySettings: () -> Unit
+    onOpenAccessibilitySettings: () -> Unit,
+    onOpenMiuiPermissions: () -> Unit
 ) {
+    val items = buildList {
+        add(
+            PermissionItemUi(
+                title = "Notifications",
+                granted = permissions.notificationsGranted,
+                impactIfMissing = "No live countdown bar, 3m prompts, or wake-up alerts.",
+                actionLabel = "Allow",
+                onFix = onRequestNotificationPermission
+            )
+        )
+        add(
+            PermissionItemUi(
+                title = "Exact Alarms",
+                granted = permissions.exactAlarmsGranted,
+                impactIfMissing = "Morning alarm may be delayed by Android Doze mode.",
+                actionLabel = "Allow",
+                onFix = onRequestExactAlarmPermission
+            )
+        )
+        add(
+            PermissionItemUi(
+                title = "Full-Screen Alarms",
+                granted = permissions.fullScreenIntentGranted,
+                impactIfMissing = "Alarm appears only as a small notification instead of taking over the screen.",
+                actionLabel = "Allow",
+                onFix = onRequestFullScreenIntentPermission
+            )
+        )
+        if (screenOnEnabled) {
+            add(
+                PermissionItemUi(
+                    title = "Touch & Auto-Lock (Accessibility)",
+                    granted = permissions.accessibilityGranted,
+                    impactIfMissing = "Cannot detect touches while watching videos or auto-lock the screen.",
+                    actionLabel = "Enable",
+                    onFix = onOpenAccessibilitySettings
+                )
+            )
+        }
+        if (permissions.isXiaomiDevice) {
+            val missingParts = buildList {
+                if (permissions.miuiShowOnLockScreenGranted == false) add("Show on Lock screen")
+                if (permissions.miuiBackgroundPopupGranted == false) add("Background pop-up windows")
+            }
+            val impact = if (missingParts.isNotEmpty()) {
+                "Missing ${missingParts.joinToString(" & ")} — HyperOS/MIUI will block full-screen alarm takeover."
+            } else {
+                "Allows full-screen alarm takeover on both lock screen and normal screen."
+            }
+            add(
+                PermissionItemUi(
+                    title = "MIUI Lock-Screen & Pop-up",
+                    granted = permissions.miuiAlarmPopupsGranted,
+                    impactIfMissing = impact,
+                    actionLabel = "Open",
+                    onFix = onOpenMiuiPermissions
+                )
+            )
+        }
+    }
+
+    val grantedCount = items.count { it.granted }
+    val allGranted = grantedCount == items.size
+    var expanded by remember(allGranted) { mutableStateOf(!allGranted) }
+
+    val statusGreen = Color(0xFF10B981)
+    val statusAmber = Color(0xFFF59E0B)
+
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer
+            containerColor = if (allGranted) {
+                MaterialTheme.colorScheme.surface
+            } else {
+                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+            }
+        ),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (allGranted) {
+                statusGreen.copy(alpha = 0.45f)
+            } else {
+                statusAmber.copy(alpha = 0.6f)
+            }
         )
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = "Permissions needed for full sleep detection",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSecondaryContainer
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Header row (always visible; tap to expand/collapse)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                if (needsNotificationPermission) {
-                    Button(
-                        onClick = onRequestNotificationPermission,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(9.dp)
+                            .clip(CircleShape)
+                            .background(if (allGranted) statusGreen else statusAmber)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = if (allGranted) {
+                                "All permissions ready ($grantedCount/${items.size})"
+                            } else {
+                                "Permissions ($grantedCount/${items.size} granted)"
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
-                    ) {
-                        Text("Allow Notifications")
+                        if (!allGranted && !expanded) {
+                            Text(
+                                text = "Tap to see what won't work without missing permissions",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
-                if (needsExactAlarmPermission) {
-                    Button(
-                        onClick = onRequestExactAlarmPermission,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.secondary
-                        )
-                    ) {
-                        Text("Allow Exact Alarms")
-                    }
-                }
-                if (needsFullScreenIntentPermission) {
-                    Button(
-                        onClick = onRequestFullScreenIntentPermission,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary
-                        )
-                    ) {
-                        Text("Allow Full-Screen Alarms")
-                    }
-                }
-                if (needsAccessibilityPermission) {
-                    Button(
-                        onClick = onOpenAccessibilitySettings,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.secondary
-                        )
-                    ) {
-                        Text("Enable Touch & Auto-Lock")
+                Text(
+                    text = if (expanded) "Hide" else "Details",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            if (expanded) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items.forEach { item ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Text(
+                                    text = if (item.granted) "✓" else "!",
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (item.granted) statusGreen else statusAmber,
+                                    modifier = Modifier.padding(end = 10.dp, top = 1.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = item.title,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = if (item.granted) "Granted" else item.impactIfMissing,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (item.granted) {
+                                            statusGreen.copy(alpha = 0.9f)
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        }
+                                    )
+                                }
+                            }
+                            if (!item.granted) {
+                                Spacer(modifier = Modifier.width(8.dp))
+                                TextButton(onClick = item.onFix) {
+                                    Text(item.actionLabel)
+                                }
+                            }
+                        }
                     }
                 }
             }
