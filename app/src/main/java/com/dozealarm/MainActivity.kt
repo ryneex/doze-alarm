@@ -1,6 +1,7 @@
 package com.dozealarm
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.RingtoneManager
@@ -35,6 +36,7 @@ class MainActivity : ComponentActivity() {
 
     private var needsNotificationPermission by mutableStateOf(false)
     private var needsExactAlarmPermission by mutableStateOf(false)
+    private var needsFullScreenIntentPermission by mutableStateOf(false)
     private var isAccessibilityEnabled by mutableStateOf(false)
 
     private val notificationPermissionLauncher = registerForActivityResult(
@@ -102,6 +104,7 @@ class MainActivity : ComponentActivity() {
                     runtimeState = runtimeState,
                     needsNotificationPermission = needsNotificationPermission,
                     needsExactAlarmPermission = needsExactAlarmPermission,
+                    needsFullScreenIntentPermission = needsFullScreenIntentPermission,
                     isAccessibilityEnabled = isAccessibilityEnabled,
                     onRequestNotificationPermission = {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -112,6 +115,15 @@ class MainActivity : ComponentActivity() {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                             startActivity(
                                 Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                                    data = Uri.parse("package:$packageName")
+                                }
+                            )
+                        }
+                    },
+                    onRequestFullScreenIntentPermission = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                            startActivity(
+                                Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
                                     data = Uri.parse("package:$packageName")
                                 }
                             )
@@ -192,6 +204,11 @@ class MainActivity : ComponentActivity() {
             false
         }
         needsExactAlarmPermission = !scheduler.canScheduleExactAlarms()
+        needsFullScreenIntentPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            !getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+        } else {
+            false
+        }
         isAccessibilityEnabled = DozeAccessibilityService.isEnabled()
     }
 }

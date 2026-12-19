@@ -10,6 +10,7 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -29,6 +30,7 @@ class AlarmRingService : Service() {
     private var mediaPlayer: MediaPlayer? = null
     private var fallbackRingtone: Ringtone? = null
     private var vibrator: Vibrator? = null
+    private var wakeLock: PowerManager.WakeLock? = null
     private var fadeJob: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -36,6 +38,8 @@ class AlarmRingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val isTest = intent?.getBooleanExtra(EXTRA_IS_TEST, false) ?: false
         val detectedSleepMs = intent?.getLongExtra(EXTRA_DETECTED_SLEEP_MS, -1L)?.takeIf { it > 0L }
+
+        acquireWakeLock()
 
         // Start foreground immediately with default notification to satisfy Android's 5s rule
         val initialNotification = NotificationHelper.buildRingingNotification(this, snoozeMinutes = 10)
@@ -67,17 +71,46 @@ class AlarmRingService : Service() {
             )
 
             val activityIntent = Intent(this@AlarmRingService, AlarmRingActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_NO_USER_ACTION
+                )
                 putExtra(AlarmRingActivity.EXTRA_SNOOZE_MINUTES, settings.snoozeMinutes)
                 putExtra(AlarmRingActivity.EXTRA_IS_TEST, isTest)
                 if (detectedSleepMs != null) {
                     putExtra(AlarmRingActivity.EXTRA_DETECTED_SLEEP_MS, detectedSleepMs)
                 }
             }
-            startActivity(activityIntent)
+            runCatching { startActivity(activityIntent) }
         }
 
         return START_NOT_STICKY
+    }
+
+    @Suppress("DEPRECATION")
+    private fun acquireWakeLock() {
+        releaseWakeLock()
+        val pm = getSystemService(PowerManager::class.java) ?: return
+        wakeLock = pm.newWakeLock(
+            PowerManager.SCREEN_BRIGHT_WAKE_LOCK or
+                PowerManager.ACQUIRE_CAUSES_WAKEUP or
+                PowerManager.ON_AFTER_RELEASE,
+            "dozealarm:alarm_ring_wakeup"
+        ).apply {
+            setReferenceCounted(false)
+            acquire(2 * 60 * 1000L) // Keep awake up to 2 min while ringing
+        }
+    }
+
+    private fun releaseWakeLock() {
+        runCatching {
+            if (wakeLock?.isHeld == true) {
+                wakeLock?.release()
+            }
+        }
+        wakeLock = null
     }
 
     private fun startAudioAndVibration(
@@ -159,6 +192,7 @@ class AlarmRingService : Service() {
 
     override fun onDestroy() {
         stopAudioAndVibration()
+        releaseWakeLock()
         serviceScope.cancel()
         super.onDestroy()
     }

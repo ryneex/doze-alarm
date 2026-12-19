@@ -97,9 +97,11 @@ fun DozeAlarmScreen(
     runtimeState: AlarmRuntimeState,
     needsNotificationPermission: Boolean,
     needsExactAlarmPermission: Boolean,
+    needsFullScreenIntentPermission: Boolean,
     isAccessibilityEnabled: Boolean,
     onRequestNotificationPermission: () -> Unit,
     onRequestExactAlarmPermission: () -> Unit,
+    onRequestFullScreenIntentPermission: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
     onOpenAppInfo: () -> Unit,
     onPickAlarmSound: (String?) -> Unit,
@@ -195,15 +197,17 @@ fun DozeAlarmScreen(
             }
             }
 
-            // Permission prompts if needed (including Accessibility for screen-on touch detection)
-            if (needsNotificationPermission || needsExactAlarmPermission || needsAccessibilityPermission) {
+            // Permission prompts if needed (including Accessibility & Full-Screen Alarms)
+            if (needsNotificationPermission || needsExactAlarmPermission || needsFullScreenIntentPermission || needsAccessibilityPermission) {
                 item(key = "permissions") {
                     PermissionCard(
                         needsNotificationPermission = needsNotificationPermission,
                         needsExactAlarmPermission = needsExactAlarmPermission,
+                        needsFullScreenIntentPermission = needsFullScreenIntentPermission,
                         needsAccessibilityPermission = needsAccessibilityPermission,
                         onRequestNotificationPermission = onRequestNotificationPermission,
                         onRequestExactAlarmPermission = onRequestExactAlarmPermission,
+                        onRequestFullScreenIntentPermission = onRequestFullScreenIntentPermission,
                         onOpenAccessibilitySettings = onOpenAccessibilitySettings
                     )
                 }
@@ -1124,9 +1128,11 @@ private fun NightWindowTimelineBar(
 private fun PermissionCard(
     needsNotificationPermission: Boolean,
     needsExactAlarmPermission: Boolean,
+    needsFullScreenIntentPermission: Boolean,
     needsAccessibilityPermission: Boolean,
     onRequestNotificationPermission: () -> Unit,
     onRequestExactAlarmPermission: () -> Unit,
+    onRequestFullScreenIntentPermission: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit
 ) {
     Card(
@@ -1168,6 +1174,16 @@ private fun PermissionCard(
                         )
                     ) {
                         Text("Allow Exact Alarms")
+                    }
+                }
+                if (needsFullScreenIntentPermission) {
+                    Button(
+                        onClick = onRequestFullScreenIntentPermission,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary
+                        )
+                    ) {
+                        Text("Allow Full-Screen Alarms")
                     }
                 }
                 if (needsAccessibilityPermission) {

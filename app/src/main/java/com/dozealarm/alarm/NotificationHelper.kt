@@ -23,9 +23,10 @@ object NotificationHelper {
     private const val LEGACY_CHANNEL_MONITOR_V3 = "doze_monitor_v3"
     private const val LEGACY_CHANNEL_SCHEDULED = "doze_scheduled"
     private const val LEGACY_CHANNEL_GRACE = "doze_grace"
+    private const val LEGACY_CHANNEL_RINGING = "doze_ringing"
     const val CHANNEL_MONITOR = "doze_monitor_v4"
     const val CHANNEL_SCHEDULED = "doze_scheduled_v2"
-    const val CHANNEL_RINGING = "doze_ringing"
+    const val CHANNEL_RINGING = "doze_ringing_v2"
     const val CHANNEL_GRACE = "doze_grace_v2"
     const val CHANNEL_AWAKE_PROMPT = "doze_awake_prompt"
 
@@ -43,6 +44,7 @@ object NotificationHelper {
         manager.deleteNotificationChannel(LEGACY_CHANNEL_MONITOR_V3)
         manager.deleteNotificationChannel(LEGACY_CHANNEL_SCHEDULED)
         manager.deleteNotificationChannel(LEGACY_CHANNEL_GRACE)
+        manager.deleteNotificationChannel(LEGACY_CHANNEL_RINGING)
 
         val monitorChannel = NotificationChannel(
             CHANNEL_MONITOR,
@@ -96,9 +98,11 @@ object NotificationHelper {
             "Wake-Up Alarm",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Full-screen wake-up alarm alerts."
+            description = "Full-screen wake-up alarm alerts that stay pinned until dismissed or snoozed."
             setSound(null, null) // Audio is handled directly by AlarmRingService on USAGE_ALARM
-            enableVibration(false)
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 40)
+            setBypassDnd(true)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
 
@@ -341,17 +345,25 @@ object NotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        return NotificationCompat.Builder(context, CHANNEL_RINGING)
+        val notification = NotificationCompat.Builder(context, CHANNEL_RINGING)
             .setSmallIcon(R.drawable.ic_moon)
             .setContentTitle("Time to wake up")
-            .setContentText("DozeAlarm auto-scheduled wake-up")
+            .setContentText("Tap to open · Swipe or tap Dismiss / Snooze")
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
+            .setAutoCancel(false)
+            .setContentIntent(fullScreenIntent)
             .setFullScreenIntent(fullScreenIntent, true)
             .addAction(0, "Snooze ${snoozeMinutes}m", snoozeIntent)
             .addAction(0, "Dismiss", dismissIntent)
             .build()
+
+        notification.flags = notification.flags or
+            Notification.FLAG_INSISTENT or
+            Notification.FLAG_NO_CLEAR or
+            Notification.FLAG_ONGOING_EVENT
+        return notification
     }
 }
