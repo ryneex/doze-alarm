@@ -1,0 +1,2 @@
+- Warns you when your phone stops the Accessibility service, with a notification that opens its settings
+- Permissions card now says when Accessibility was stopped by the system and how to fix it
