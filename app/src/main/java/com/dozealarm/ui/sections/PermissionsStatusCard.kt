@@ -95,10 +95,18 @@ internal fun buildPermissionItems(
         if (screenOnEnabled) {
             add(
                 PermissionItemUi(
-                    title = "Touch & Auto-Lock (Accessibility)",
+                    title = if (permissions.accessibilityStopped) {
+                        "Accessibility stopped by the system"
+                    } else {
+                        "Touch & Auto-Lock (Accessibility)"
+                    },
                     granted = permissions.accessibilityGranted,
-                    impactIfMissing = "Cannot detect touches while watching videos or auto-lock the screen.",
-                    actionLabel = "Enable",
+                    impactIfMissing = if (permissions.accessibilityStopped) {
+                        "Your phone stopped the service (usually its battery manager), so touches are not detected. Restart the phone, then switch it on again."
+                    } else {
+                        "Cannot detect touches while watching videos or auto-lock the screen."
+                    },
+                    actionLabel = if (permissions.accessibilityStopped) "Fix" else "Enable",
                     onFix = onOpenAccessibilitySettings
                 )
             )

@@ -29,12 +29,14 @@ object NotificationHelper {
     const val CHANNEL_RINGING = "doze_ringing_v2"
     const val CHANNEL_GRACE = "doze_grace_v2"
     const val CHANNEL_AWAKE_PROMPT = "doze_awake_prompt"
+    const val CHANNEL_ATTENTION = "doze_attention"
 
     const val NOTIF_ID_MONITOR = 1001
     const val NOTIF_ID_SCHEDULED = 1002
     const val NOTIF_ID_RINGING = 1003
     const val NOTIF_ID_GRACE = 1004
     const val NOTIF_ID_AWAKE_PROMPT = 1005
+    const val NOTIF_ID_ACCESSIBILITY = 1006
 
     fun createChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -93,6 +95,16 @@ object NotificationHelper {
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
 
+        val attentionChannel = NotificationChannel(
+            CHANNEL_ATTENTION,
+            "Needs Attention",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Warns you when something stops DozeAlarm from detecting sleep, such as Accessibility being stopped by the system."
+            setShowBadge(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+
         val ringingChannel = NotificationChannel(
             CHANNEL_RINGING,
             "Wake-Up Alarm",
@@ -107,7 +119,7 @@ object NotificationHelper {
         }
 
         manager.createNotificationChannels(
-            listOf(monitorChannel, scheduledChannel, graceChannel, awakePromptChannel, ringingChannel)
+            listOf(monitorChannel, scheduledChannel, graceChannel, awakePromptChannel, attentionChannel, ringingChannel)
         )
     }
 
@@ -185,6 +197,37 @@ object NotificationHelper {
     fun updateMonitorNotification(context: Context, status: MonitorStatus) {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.notify(NOTIF_ID_MONITOR, buildMonitorNotification(context, status))
+    }
+
+    fun showAccessibilityStoppedNotification(context: Context) {
+        val settingsIntent = PendingIntent.getActivity(
+            context,
+            40,
+            Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val text = "Your phone stopped it, so touches are not detected and videos won't set an alarm. " +
+            "Tap to fix. If it says \"malfunctioning\", restart the phone first."
+        val notification = NotificationCompat.Builder(context, CHANNEL_ATTENTION)
+            .setSmallIcon(R.drawable.ic_moon)
+            .setContentTitle("DozeAlarm Accessibility stopped")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(settingsIntent)
+            .build()
+        context.getSystemService(NotificationManager::class.java)
+            .notify(NOTIF_ID_ACCESSIBILITY, notification)
+    }
+
+    fun cancelAccessibilityStoppedNotification(context: Context) {
+        context.getSystemService(NotificationManager::class.java)
+            .cancel(NOTIF_ID_ACCESSIBILITY)
     }
 
     fun showStillAwakeGraceNotification(context: Context) {

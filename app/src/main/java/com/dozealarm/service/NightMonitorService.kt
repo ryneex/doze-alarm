@@ -16,6 +16,8 @@ import com.dozealarm.alarm.MediaPauser
 import com.dozealarm.alarm.NotificationHelper
 import com.dozealarm.data.SettingsRepository
 import com.dozealarm.domain.AlarmSettings
+import com.dozealarm.util.AccessibilityHealth
+import com.dozealarm.util.PermissionChecker
 import com.dozealarm.domain.MonitorPhase
 import com.dozealarm.domain.MonitorStatus
 import com.dozealarm.domain.MonitorStatusHolder
@@ -54,6 +56,9 @@ class NightMonitorService : Service() {
 
     @Volatile
     private var lastActivityMs: Long = 0L
+
+    @Volatile
+    private var accessibilityAlertShown: Boolean = false
 
     @Volatile
     private var inGracePeriod: Boolean = false
@@ -220,13 +225,36 @@ class NightMonitorService : Service() {
         }
     }
 
+    /**
+     * Warns once per stop when the system killed the Accessibility service while the user still
+     * wants touch detection, so they are not surprised by a missing alarm in the morning.
+     */
+    private fun checkAccessibilityHealth(settings: AlarmSettings) {
+        val connected = DozeAccessibilityService.isEnabled()
+        val stopped = settings.screenOnDetectionEnabled &&
+            AccessibilityHealth.isStopped(PermissionChecker.isAccessibilityListed(this), connected)
+        if (stopped) {
+            if (!accessibilityAlertShown) {
+                accessibilityAlertShown = true
+                NotificationHelper.showAccessibilityStoppedNotification(this)
+            }
+        } else {
+            accessibilityAlertShown = false
+            NotificationHelper.cancelAccessibilityStoppedNotification(this)
+        }
+    }
+
     private suspend fun syncScreenOnWatcher(forceNotificationRefresh: Boolean = false) {
         val settings = repository.getSettings()
         if (!settings.isMonitoringEnabled) {
+            accessibilityAlertShown = false
+            NotificationHelper.cancelAccessibilityStoppedNotification(this)
             stopScreenOnWatcher()
             publishStatus(buildPausedStatus(), forceNotification = forceNotificationRefresh)
             return
         }
+
+        checkAccessibilityHealth(settings)
 
         val state = repository.getRuntimeState()
         val nowMs = System.currentTimeMillis()

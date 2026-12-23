@@ -20,6 +20,7 @@ data class PermissionSnapshot(
     val exactAlarmsGranted: Boolean = true,
     val fullScreenIntentGranted: Boolean = true,
     val accessibilityGranted: Boolean = false,
+    val accessibilityStopped: Boolean = false,
     val batteryUnrestricted: Boolean = true,
     val isXiaomiDevice: Boolean = false,
     val miuiShowOnLockScreenGranted: Boolean? = null,
@@ -54,6 +55,10 @@ object PermissionChecker {
         }
 
         val accessibilityGranted = DozeAccessibilityService.isEnabled()
+        val accessibilityStopped = AccessibilityHealth.isStopped(
+            listed = isAccessibilityListed(context),
+            connected = accessibilityGranted
+        )
         val batteryUnrestricted = context.getSystemService(PowerManager::class.java)
             ?.isIgnoringBatteryOptimizations(context.packageName) ?: true
         val isXiaomi = isXiaomiFamily()
@@ -66,10 +71,23 @@ object PermissionChecker {
             exactAlarmsGranted = exactAlarmsGranted,
             fullScreenIntentGranted = fullScreenIntentGranted,
             accessibilityGranted = accessibilityGranted,
+            accessibilityStopped = accessibilityStopped,
             batteryUnrestricted = batteryUnrestricted,
             isXiaomiDevice = isXiaomi,
             miuiShowOnLockScreenGranted = miuiLockScreen,
             miuiBackgroundPopupGranted = miuiBgPopup
+        )
+    }
+
+    fun isAccessibilityListed(context: Context): Boolean {
+        val enabled = Settings.Secure.getString(
+            context.contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        )
+        return AccessibilityHealth.isListed(
+            enabled,
+            context.packageName,
+            DozeAccessibilityService::class.java.name
         )
     }
 
